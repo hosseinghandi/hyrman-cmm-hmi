@@ -1,35 +1,9 @@
 import { useEffect, useState } from "react";
-
-export interface ClientFormData {
-  name: string;
-  clientId: string;
-
-  targetAmsNetId: string;
-  targetAdsPort: string;
-
-  routerAddress: string;
-  routerTcpPort: string;
-
-  localAmsNetId: string;
-  localAdsPort: string;
-}
-
-interface RegisterClientModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSave: (client: ClientFormData) => void;
-  initialClient?: ClientFormData | null;
-}
-
-interface InputFieldProps {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  required?: boolean;
-  error?: boolean;
-  type?: string;
-}
+import type {
+  ClientFormData,
+  RegisterClientModalProps,
+  InputFieldProps,
+} from "../../types/form";
 
 function InputField({
   label,
@@ -94,7 +68,6 @@ export function RegisterClientModal({
   initialClient,
 }: RegisterClientModalProps) {
   const [form, setForm] = useState<ClientFormData>(emptyForm);
-
   const [submitted, setSubmitted] = useState(false);
 
   /*
@@ -115,17 +88,13 @@ export function RegisterClientModal({
       setForm({
         name: initialClient.name ?? "",
         clientId: initialClient.clientId ?? "",
-
         targetAmsNetId: initialClient.targetAmsNetId ?? "",
         targetAdsPort: initialClient.targetAdsPort ?? "",
-
         routerAddress: initialClient.routerAddress ?? "",
         routerTcpPort: initialClient.routerTcpPort ?? "",
-
         localAmsNetId: initialClient.localAmsNetId ?? "",
         localAdsPort: initialClient.localAdsPort ?? "",
       });
-
       return;
     }
 

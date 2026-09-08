@@ -78,7 +78,7 @@ export function usePLCTags() {
       }
 
       const data = result.data as PlcData;
-
+      console.log(data);
       setMachine({
         name: "CMM",
         connected: true,

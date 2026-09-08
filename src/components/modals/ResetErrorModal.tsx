@@ -1,3 +1,4 @@
+// this should be completed
 interface ResetErrorModalProps {
   isOpen: boolean;
   onClose: () => void;

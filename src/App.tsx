@@ -3,7 +3,7 @@ import { Header } from "./components/layout/Header";
 import { JointGrid } from "./components/joints/JointGrid";
 import { RegisterClientModal } from "./components/modals/RegisterClientModal";
 import { usePLCTags } from "./hooks/usePLCTags";
-import type { ClientFormData } from "./types/client";
+import type { ClientFormData } from "./types/form";
 
 function App() {
   const [clients, setClients] = useState<ClientFormData[]>([]);
@@ -39,6 +39,7 @@ function App() {
     setRegisterClientOpen(false);
   }
 
+  console.log(error);
   return (
     <div className="min-h-screen bg-gray-100">
       <Header

@@ -1,4 +1,4 @@
-import type { ClientFormData } from "../modals/RegisterClientModal";
+import type { ClientFormData } from "../../types/form";
 
 interface ClientSelectorProps {
   clients: ClientFormData[];

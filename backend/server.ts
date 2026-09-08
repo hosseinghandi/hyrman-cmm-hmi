@@ -11,13 +11,10 @@ app.use(express.json());
 const client = new Client({
   targetAmsNetId: "10.1.176.164.1.1",
   targetAdsPort: 851,
-
   routerAddress: "192.168.0.11",
   routerTcpPort: 48898,
-
   localAmsNetId: "172.20.10.3.1.1",
   localAdsPort: 32750,
-
   rawClient: true,
 });
 
@@ -29,9 +26,7 @@ let plcConnected = false;
 async function connectToPlc() {
   try {
     const connection = await client.connect();
-
     plcConnected = true;
-
     console.log("Connected to PLC");
     console.log("Target AMS:", connection.targetAmsNetId);
     console.log("Local AMS:", connection.localAmsNetId);
@@ -59,11 +54,9 @@ app.get("/api/read-plc", async (_req, res) => {
     }
 
     console.log("Reading:", axisPath);
-
     const axisResult = await client.readValue(axisPath);
 
     console.log("Reading:", boardsPath);
-
     const boardsResult = await client.readValue(boardsPath);
 
     console.dir(axisResult.value, { depth: null });

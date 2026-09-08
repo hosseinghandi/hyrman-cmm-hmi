@@ -1,135 +1,138 @@
-import { useState } from "react";
-import type { ClientFormData } from "../../types/client";
+import { useCheckConnection } from "../../hooks/useCheckConnection";
 
 interface ConnectionChecklistProps {
-  client: ClientFormData;
+  onClose: () => void;
 }
 
-interface CheckResult {
-  name: string;
-  success: boolean | null;
-  message?: string;
-}
-
-export function ConnectionChecklist({ client }: ConnectionChecklistProps) {
-  const [checking, setChecking] = useState(false);
-
-  const [checks, setChecks] = useState<CheckResult[]>([
-    { name: "Backend server", success: null },
-    { name: "Router TCP connection", success: null },
-    { name: "ADS connection", success: null },
-    { name: "PLC Runtime", success: null },
-  ]);
-
-  async function runCheck() {
-    setChecking(true);
-
-    setChecks([
-      { name: "Backend server", success: null },
-      { name: "Router TCP connection", success: null },
-      { name: "ADS connection", success: null },
-      { name: "PLC Runtime", success: null },
-    ]);
-
-    try {
-      const response = await fetch(
-        "http://localhost:3001/api/connection-check",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(client),
-        },
-      );
-
-      const data = await response.json();
-
-      setChecks([
-        {
-          name: "Backend server",
-          success: data.backend,
-          message: data.backend
-            ? "Backend is running"
-            : "Backend is not responding",
-        },
-        {
-          name: "Router TCP connection",
-          success: data.router,
-          message: data.router
-            ? `${client.routerAddress}:${client.routerTcpPort}`
-            : data.routerError,
-        },
-        {
-          name: "ADS connection",
-          success: data.ads,
-          message: data.ads ? "ADS connection successful" : data.adsError,
-        },
-        {
-          name: "PLC Runtime",
-          success: data.plcRuntime,
-          message: data.plcRuntime
-            ? `ADS state: ${data.plcState}`
-            : data.plcRuntimeError,
-        },
-      ]);
-    } catch (error) {
-      setChecks([
-        {
-          name: "Backend server",
-          success: false,
-          message: "Cannot reach backend server",
-        },
-        {
-          name: "Router TCP connection",
-          success: false,
-        },
-        {
-          name: "ADS connection",
-          success: false,
-        },
-        {
-          name: "PLC Runtime",
-          success: false,
-        },
-      ]);
-    } finally {
-      setChecking(false);
-    }
-  }
+export function ConnectionChecklist({ onClose }: ConnectionChecklistProps) {
+  const { checking, checks, isSuccess, hasFailed, hasResult, runCheck } =
+    useCheckConnection();
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-      <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-gray-800">
-          Connection Check
-        </h3>
+    <div
+      className="
+        w-full
+        max-w-[420px]
+        rounded-lg
+        border
+        border-[#D7DDE2]
+        bg-white
+        shadow-2xl
+      "
+    >
+      {/* =====================================================
+          HEADER
+      ===================================================== */}
+
+      <div
+        className="
+          flex
+          items-center
+          justify-between
+          border-b
+          border-[#D7DDE2]
+          px-5
+          py-4
+        "
+      >
+        <div>
+          <h3 className="text-base font-semibold text-[#17202B]">
+            Connection Check
+          </h3>
+
+          <p className="mt-0.5 text-xs text-gray-500">
+            Check the complete PLC connection path
+          </p>
+        </div>
 
         <button
           type="button"
-          onClick={runCheck}
-          disabled={checking}
-          className="rounded-md bg-gray-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={onClose}
+          aria-label="Close"
+          className="
+            flex
+            h-7
+            w-7
+            items-center
+            justify-center
+            rounded-md
+            text-lg
+            text-gray-400
+            transition-colors
+            hover:bg-gray-100
+            hover:text-gray-700
+          "
         >
-          {checking ? "Checking..." : "Run Check"}
+          ×
         </button>
       </div>
 
-      <div className="space-y-2">
+      {/* =====================================================
+          OVERALL STATUS
+      ===================================================== */}
+
+      {hasResult && (
+        <div className="px-5 pt-4">
+          <div
+            className={`
+              rounded-md
+              border
+              px-3
+              py-2
+              text-sm
+              ${
+                isSuccess
+                  ? "border-green-200 bg-green-50 text-green-700"
+                  : hasFailed
+                    ? "border-red-200 bg-red-50 text-red-700"
+                    : "border-gray-200 bg-gray-50 text-gray-600"
+              }
+            `}
+          >
+            {checking && (
+              <span className="font-medium">Checking connection...</span>
+            )}
+
+            {!checking && isSuccess && (
+              <span className="font-medium">✓ Connection OK</span>
+            )}
+
+            {!checking && hasFailed && (
+              <span className="font-medium">✕ Connection failed</span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================
+          CONNECTION CHECKS
+      ===================================================== */}
+
+      <div className="space-y-2 px-5 py-4">
         {checks.map((check) => (
           <div
             key={check.name}
-            className="flex items-center justify-between rounded-md border border-gray-100 px-3 py-2"
+            className="
+              flex
+              min-h-[58px]
+              items-center
+              justify-between
+              rounded-md
+              border
+              border-gray-200
+              px-3
+              py-2
+            "
           >
             <div>
-              <p className="text-sm text-gray-700">{check.name}</p>
+              <p className="text-sm font-medium text-[#17202B]">{check.name}</p>
 
               {check.message && (
-                <p className="text-xs text-gray-500">{check.message}</p>
+                <p className="mt-0.5 text-xs text-gray-500">{check.message}</p>
               )}
             </div>
 
-            <div className="text-lg">
+            <div className="ml-4 shrink-0 text-lg">
               {check.success === null && (
                 <span className="text-gray-400">—</span>
               )}
@@ -144,6 +147,63 @@ export function ConnectionChecklist({ client }: ConnectionChecklistProps) {
             </div>
           </div>
         ))}
+      </div>
+
+      {/* =====================================================
+          FOOTER
+      ===================================================== */}
+
+      <div
+        className="
+          flex
+          justify-end
+          gap-2
+          border-t
+          border-[#D7DDE2]
+          px-5
+          py-4
+        "
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          className="
+            h-10
+            rounded-md
+            border
+            border-gray-300
+            px-4
+            text-xs
+            font-medium
+            text-[#17202B]
+            transition-colors
+            hover:bg-gray-100
+          "
+        >
+          Close
+        </button>
+
+        <button
+          type="button"
+          onClick={runCheck}
+          disabled={checking}
+          className="
+            h-10
+            rounded-md
+            bg-[#182126]
+            px-4
+            text-xs
+            font-semibold
+            text-white
+            shadow-sm
+            transition-colors
+            hover:bg-[#263238]
+            disabled:cursor-not-allowed
+            disabled:opacity-50
+          "
+        >
+          {checking ? "Checking..." : "Run Check"}
+        </button>
       </div>
     </div>
   );
