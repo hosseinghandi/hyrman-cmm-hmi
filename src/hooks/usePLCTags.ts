@@ -23,6 +23,7 @@ interface PlcJoint {
 interface PlcData {
   axis: PlcJoint[];
   sensors: unknown[];
+  control: unknown[];
 }
 
 function createMotor(axis: PlcAxis) {
@@ -75,6 +76,7 @@ export function usePLCTags() {
     connected: false,
     joints: [],
     sensors: [],
+    control: [],
   });
 
   const [error, setError] = useState("");
@@ -112,7 +114,8 @@ export function usePLCTags() {
        */
 
       const sensorData = Array.isArray(data.sensors) ? data.sensors : [];
-
+      const controlData = Array.isArray(data.control) ? data.sensors : [];
+      console.log(sensorData);
       const joints = mapJoints(axisData);
 
       /*
@@ -126,6 +129,7 @@ export function usePLCTags() {
         connected: true,
         joints,
         sensors: sensorData,
+        control: controlData,
       });
 
       setError("");

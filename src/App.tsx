@@ -5,7 +5,6 @@ import { JointGrid } from "./components/joints/JointGrid";
 import { RegisterClientModal } from "./components/modals/RegisterClientModal";
 
 import { usePLCTags } from "./hooks/usePLCTags";
-import { useDataSelection } from "./hooks/useDataSelection";
 
 import type { ClientFormData } from "./types/form";
 
@@ -26,26 +25,14 @@ function App() {
 
   /*
    * ============================================================
-   * JOINT IDS
-   *
-   * These are the actual IDs assigned by usePLCTags.
-   *
-   * Example:
-   *
-   * [1, 2, 3, 4, 5, ..., 12]
-   * ============================================================
-   */
-
-  const jointIds = useMemo(
-    () => machine.joints.map((joint) => joint.id),
-    [machine.joints],
-  );
-
-  /*
-   * ============================================================
    * SENSOR COUNT
    *
-   * We intentionally do NOT inspect sensor data yet.
+   * The number of sensors determines how many joints
+   * are displayed.
+   *
+   * 6 sensors  -> 6 joints
+   * 12 sensors -> 12 joints
+   * 20 sensors -> 20 joints
    * ============================================================
    */
 
@@ -53,35 +40,17 @@ function App() {
 
   /*
    * ============================================================
-   * USER DATA SELECTION
+   * JOINTS
+   *
+   * Only take as many joints as there are sensors.
+   *
+   * machine.joints itself is NOT modified.
    * ============================================================
    */
 
-  const {
-    selection,
-
-    setJointVisible,
-    setSensorVisible,
-
-    isJointVisible,
-    isSensorVisible,
-  } = useDataSelection(jointIds, sensorCount);
-
-  /*
-   * ============================================================
-   * DISPLAY-ONLY FILTER
-   *
-   * IMPORTANT:
-   *
-   * machine.joints is NOT changed.
-   *
-   * We create a separate array only for rendering.
-   * ============================================================
-   */
-
-  const visibleJoints = useMemo(
-    () => machine.joints.filter((joint) => isJointVisible(joint.id)),
-    [machine.joints, selection.joints],
+  const actualJoints = useMemo(
+    () => machine.joints.slice(0, sensorCount),
+    [machine.joints, sensorCount],
   );
 
   /*
@@ -93,6 +62,10 @@ function App() {
   useEffect(() => {
     const saved = localStorage.getItem("machine-control-clients");
 
+    /*
+     * No client saved.
+     */
+
     if (!saved) {
       setRegisterClientOpen(true);
       return;
@@ -101,10 +74,26 @@ function App() {
     try {
       const savedClients = JSON.parse(saved) as ClientFormData[];
 
-      setClients(savedClients);
+      /*
+       * No valid clients.
+       */
+
+      if (savedClients.length === 0) {
+        setRegisterClientOpen(true);
+        return;
+      }
+
+      /*
+       * There should only be ONE client.
+       */
+
+      const client = savedClients[0];
+
+      setClients([client]);
 
       setSelectedClientId(
-        localStorage.getItem("machine-control-active-client") || "",
+        localStorage.getItem("machine-control-active-client") ||
+          client.clientId,
       );
     } catch {
       setRegisterClientOpen(true);
@@ -114,6 +103,8 @@ function App() {
   /*
    * ============================================================
    * SAVE CLIENT
+   *
+   * Saving a new client replaces the previous client.
    * ============================================================
    */
 
@@ -129,8 +120,14 @@ function App() {
     setRegisterClientOpen(false);
   }
 
+  /*
+   * ============================================================
+   * RENDER
+   * ============================================================
+   */
+
   return (
-    <div className="mt-0 min-h-screen bg-[#1e1e1e] pt-4 px-10">
+    <div className="mt-0 min-h-screen bg-[#1e1e1e] px-10 pt-4">
       {/* ========================================================
           HEADER
       ======================================================== */}
@@ -141,17 +138,6 @@ function App() {
         connected={machine.connected}
         onRegisterClient={() => setRegisterClientOpen(true)}
         onResetError={() => {}}
-        /*
-         * Data selection is controlled by the Header's
-         * Settings button.
-         */
-
-        jointIds={jointIds}
-        sensorCount={sensorCount}
-        isJointVisible={isJointVisible}
-        isSensorVisible={isSensorVisible}
-        setJointVisible={setJointVisible}
-        setSensorVisible={setSensorVisible}
       />
 
       {/* ========================================================
@@ -169,18 +155,7 @@ function App() {
 
         {/* JOINTS */}
 
-        <JointGrid joints={visibleJoints} />
-
-        {/*
-         * ======================================================
-         * SENSOR DISPLAY
-         *
-         * NOT IMPLEMENTED YET.
-         *
-         * We only determine sensorCount and allow selection
-         * through Settings.
-         * ======================================================
-         */}
+        <JointGrid joints={actualJoints} />
       </main>
 
       {/* ========================================================

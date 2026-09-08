@@ -15,6 +15,7 @@ export function JointCard({ joint }: JointCardProps) {
         overflow-hidden
         rounded-lg
         bg-gray-100
+        p-4
         shadow-[0_4px_12px_rgba(0,0,0,0.14)]
       "
     >
@@ -85,58 +86,71 @@ export function JointCard({ joint }: JointCardProps) {
         "
       >
         <MotorCard motorNumber={1} motor={joint.motor1} />
-
         <MotorCard motorNumber={2} motor={joint.motor2} />
-
         <VirtualMotor motor={joint.virtualMotor} />
       </div>
 
       {/* Status */}
+
       <div className="border-t border-gray-400">
-        <div className="space-y-1 px-3 py-2">
-          {/* Info */}
-          <div className="flex items-center gap-2">
-            <span
-              className="
+        {joint.info || joint.error ? (
+          <div className="space-y-1 px-3 py-2">
+            {/* Info */}
+            <div className="flex items-center gap-2">
+              <span
+                className="
                 text-[11px]
                 font-semibold
                 uppercase
                 tracking-wider
                 text-gray-500
               "
-            >
-              INFO
-            </span>
+              >
+                INFO
+              </span>
 
-            <span className="text-xs text-gray-700">
-              {joint.info || "No active information"}
-            </span>
-          </div>
+              <span className="text-xs text-gray-700">
+                {joint.info || "No active information"}
+              </span>
+            </div>
 
-          {/* Error */}
-          <div className="flex items-center gap-2">
-            <span
-              className="
+            {/* Error */}
+            <div className="flex items-center gap-2">
+              <span
+                className="
                 text-[11px]
                 font-semibold
                 uppercase
                 tracking-wider
                 text-gray-500
               "
-            >
-              ERROR
-            </span>
+              >
+                ERROR
+              </span>
 
-            <span
-              className={`
+              <span
+                className={`
                 text-xs
                 ${joint.error ? "font-medium text-red-600" : "text-gray-400"}
               `}
-            >
-              {joint.error || "No active errors"}
-            </span>
+              >
+                {joint.error || "No active errors"}
+              </span>
+            </div>
           </div>
-        </div>
+        ) : (
+          <span
+            className="
+                text-[11px]
+                font-semibold
+                uppercase
+                tracking-wider
+                text-gray-500
+              "
+          >
+            Nothing
+          </span>
+        )}
       </div>
     </article>
   );

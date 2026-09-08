@@ -20,6 +20,7 @@ const client = new Client({
 
 const axisPath = "gDevices.gJoints";
 const boardsPath = "gHl.AdsStat";
+const boardsCtrl = "gHl.AdsCtrl";
 
 let plcConnected = false;
 
@@ -61,14 +62,19 @@ app.get("/api/read-plc", async (_req, res) => {
     console.log("Reading:", boardsPath);
     const boardsResult = await client.readValue(boardsPath);
 
+    console.log("Reading:", boardsPath);
+    const boardsCtrlResult = await client.readValue(boardsCtrl);
+
     console.dir(axisResult.value, { depth: null });
     console.dir(boardsResult.value, { depth: null });
+    console.dir(boardsCtrlResult.value, { depth: null });
 
     return res.json({
       success: true,
       data: {
         axis: axisResult.value,
         sensors: boardsResult.value,
+        control: boardsCtrlResult.value,
       },
     });
   } catch (error) {

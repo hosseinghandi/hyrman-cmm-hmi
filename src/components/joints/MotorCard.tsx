@@ -47,10 +47,10 @@ export function MotorCard({ motorNumber, motor }: MotorCardProps) {
           <ServoMotorIcon
             online={enabled}
             className="
-      transition-transform
-      duration-150
-      group-hover:scale-110
-    "
+            transition-transform
+            duration-150
+            group-hover:scale-110
+          "
           />
         </button>
       </div>

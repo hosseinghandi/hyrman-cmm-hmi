@@ -5,4 +5,5 @@ export interface Machine {
   connected: boolean;
   joints: Joint[];
   sensors: unknown[];
+  control: unknown[];
 }
