@@ -1,4 +1,7 @@
+import { useState } from "react";
+
 import type { Motor } from "../../types/motor";
+import { ServoMotorIcon } from "../../utilits/getIcon";
 
 interface MotorCardProps {
   motorNumber: 1 | 2;
@@ -6,15 +9,35 @@ interface MotorCardProps {
 }
 
 export function MotorCard({ motorNumber, motor }: MotorCardProps) {
+  const [enabled, setEnabled] = useState(motor.enabled);
+
+  const handleToggleMotor = () => {
+    setEnabled((current) => !current);
+  };
+
   return (
     <div className="p-3">
       {/* Motor title */}
       <div className="mb-3 flex items-center justify-between">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+        <span className="text-[14px] font-semibold uppercase tracking-wider">
           Motor {motorNumber}
         </span>
 
-        <span className="h-2 w-2 rounded-full bg-green-600" />
+        <button
+          type="button"
+          onClick={handleToggleMotor}
+          className="rounded-md p-1 transition-opacity hover:opacity-75"
+          aria-label={
+            enabled
+              ? `Disable motor ${motorNumber}`
+              : `Enable motor ${motorNumber}`
+          }
+        >
+          {/* <button type="button" onClick={toggleMotor} disabled={loading}> */}
+          {/* <ServoMotorIcon online={enabled} /> */}
+          {/* </button> */}
+          <ServoMotorIcon online={enabled} className="cursor-pointer" />
+        </button>
       </div>
 
       {/* Position */}

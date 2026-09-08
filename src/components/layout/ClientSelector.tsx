@@ -21,10 +21,9 @@ export function ClientSelector({
       <div className="flex items-center gap-2">
         <span
           className={`h-3 w-3 rounded-full ${
-            connected ? "bg-emerald-500" : "bg-red-500"
+            connected ? "animate-pulse bg-emerald-500" : "bg-red-500"
           }`}
         />
-
         <span
           className={`text-[11px] font-semibold uppercase tracking-wide ${
             connected ? "text-emerald-700" : "text-red-700"

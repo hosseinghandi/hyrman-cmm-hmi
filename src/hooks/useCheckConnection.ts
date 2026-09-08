@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 export interface CheckResult {
   name: string;
@@ -25,12 +25,27 @@ const INITIAL_CHECKS: CheckResult[] = [
   },
 ];
 
+const REQUEST_TIMEOUT = 5000;
+
 export function useCheckConnection() {
   const [checking, setChecking] = useState(false);
 
   const [checks, setChecks] = useState<CheckResult[]>(INITIAL_CHECKS);
 
+  // Prevent two connection checks from running
+  // at the same time.
+  const checkRunningRef = useRef(false);
+
   const runCheck = useCallback(async () => {
+    // --------------------------------------------------------
+    // PREVENT MULTIPLE CHECKS
+    // --------------------------------------------------------
+
+    if (checkRunningRef.current) {
+      return;
+    }
+
+    checkRunningRef.current = true;
     setChecking(true);
 
     setChecks(
@@ -44,18 +59,37 @@ export function useCheckConnection() {
       // 1. CHECK BACKEND
       // ======================================================
 
-      const backendResponse = await fetch("http://localhost:3001/");
+      let backendConnected = false;
+      let backendMessage = "";
 
-      if (!backendResponse.ok) {
-        throw new Error(`Backend returned HTTP ${backendResponse.status}`);
+      try {
+        const backendResponse = await fetchWithTimeout(
+          "http://localhost:3001/",
+          REQUEST_TIMEOUT,
+        );
+
+        if (!backendResponse.ok) {
+          throw new Error(`Backend returned HTTP ${backendResponse.status}`);
+        }
+
+        const backendData = await backendResponse.json();
+
+        backendConnected = true;
+
+        backendMessage = backendData.value
+          ? "Backend is running"
+          : "Backend is running";
+      } catch (error) {
+        backendConnected = false;
+
+        backendMessage =
+          error instanceof Error
+            ? error.message
+            : "Cannot reach backend server";
       }
 
-      const backendData = await backendResponse.json();
-
-      const backendConnected = true;
-
       // ======================================================
-      // 2. CHECK PLC / ADS
+      // 2. CHECK ADS / PLC
       // ======================================================
 
       let adsConnected = false;
@@ -64,54 +98,80 @@ export function useCheckConnection() {
       let plcConnected = false;
       let plcMessage = "";
 
-      try {
-        const plcResponse = await fetch("http://localhost:3001/api/read-plc");
+      if (backendConnected) {
+        try {
+          const plcResponse = await fetchWithTimeout(
+            "http://localhost:3001/api/read-plc",
+            REQUEST_TIMEOUT,
+          );
 
-        const plcData = await plcResponse.json();
+          if (!plcResponse.ok) {
+            let errorMessage = `PLC request returned HTTP ${plcResponse.status}`;
 
-        if (!plcResponse.ok) {
-          throw new Error(plcData.error || "PLC connection failed");
-        }
+            try {
+              const errorData = await plcResponse.json();
 
-        if (plcData.success) {
-          adsConnected = true;
-          adsMessage = "ADS connection successful";
+              if (errorData.error) {
+                errorMessage = errorData.error;
+              }
+            } catch {
+              // Ignore JSON parsing error.
+            }
 
-          plcConnected = true;
-          plcMessage = "PLC Runtime responding";
-        } else {
+            throw new Error(errorMessage);
+          }
+
+          const plcData = await plcResponse.json();
+
+          if (plcData.success) {
+            // ----------------------------------------------
+            // ADS
+            // ----------------------------------------------
+
+            adsConnected = true;
+            adsMessage = "ADS connection successful";
+
+            // ----------------------------------------------
+            // PLC Runtime
+            // ----------------------------------------------
+
+            plcConnected = true;
+            plcMessage = "PLC Runtime responding";
+          } else {
+            adsConnected = false;
+            adsMessage = plcData.error || "ADS connection failed";
+
+            plcConnected = false;
+            plcMessage = "PLC Runtime not responding";
+          }
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : "PLC communication failed";
+
           adsConnected = false;
-          adsMessage = plcData.error || "ADS connection failed";
+          adsMessage = message;
 
           plcConnected = false;
           plcMessage = "PLC Runtime not responding";
         }
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : "PLC communication failed";
-
+      } else {
         adsConnected = false;
-        adsMessage = message;
+        adsMessage = "Backend is not reachable";
 
         plcConnected = false;
-        plcMessage = "PLC Runtime not responding";
+        plcMessage = "Backend is not reachable";
       }
 
       // ======================================================
       // 3. ROUTER TCP CONNECTION
       // ======================================================
       //
-      // The browser cannot open a raw TCP socket to:
+      // The browser cannot directly open:
       //
       // 192.168.0.11:48898
       //
-      // Your existing backend does that connection internally.
-      //
-      // Therefore:
-      //
-      // ADS successful = router path is working.
-      //
-      // We use that existing connection as the router check.
+      // Therefore we use the existing ADS/PLC connection
+      // as confirmation that the router path is working.
       //
 
       const routerConnected = adsConnected;
@@ -121,16 +181,14 @@ export function useCheckConnection() {
         : "Router connection could not be verified";
 
       // ======================================================
-      // 4. UPDATE CHECKLIST
+      // 4. UPDATE RESULTS
       // ======================================================
 
       setChecks([
         {
           name: "Backend server",
           success: backendConnected,
-          message: backendData.value
-            ? "Backend is running"
-            : "Backend is running",
+          message: backendMessage,
         },
 
         {
@@ -153,7 +211,7 @@ export function useCheckConnection() {
       ]);
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Cannot reach backend server";
+        error instanceof Error ? error.message : "Connection check failed";
 
       setChecks([
         {
@@ -165,27 +223,40 @@ export function useCheckConnection() {
         {
           name: "Router TCP connection",
           success: false,
-          message: "Backend is not reachable",
+          message: "Connection check failed",
         },
 
         {
           name: "ADS connection",
           success: false,
-          message: "Backend is not reachable",
+          message: "Connection check failed",
         },
 
         {
           name: "PLC Runtime",
           success: false,
-          message: "Backend is not reachable",
+          message: "Connection check failed",
         },
       ]);
     } finally {
+      // ------------------------------------------------------
+      // VERY IMPORTANT
+      // ------------------------------------------------------
+      //
+      // Always unlock the check, even if an error happens.
+      //
+
+      checkRunningRef.current = false;
       setChecking(false);
     }
   }, []);
 
   const resetChecks = useCallback(() => {
+    // Don't reset while a check is running.
+    if (checkRunningRef.current) {
+      return;
+    }
+
     setChecks(
       INITIAL_CHECKS.map((check) => ({
         ...check,
@@ -210,4 +281,35 @@ export function useCheckConnection() {
     runCheck,
     resetChecks,
   };
+}
+
+// ==========================================================
+// FETCH WITH TIMEOUT
+// ==========================================================
+
+async function fetchWithTimeout(
+  url: string,
+  timeout: number,
+): Promise<Response> {
+  const controller = new AbortController();
+
+  const timeoutId = window.setTimeout(() => {
+    controller.abort();
+  }, timeout);
+
+  try {
+    return await fetch(url, {
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new Error(
+        `Connection check timed out after ${timeout / 1000} seconds`,
+      );
+    }
+
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
 }

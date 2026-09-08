@@ -8,17 +8,16 @@ interface JointCardProps {
 
 export function JointCard({ joint }: JointCardProps) {
   const jointNumber = String(joint.id).padStart(2, "0");
-
   return (
     <article
       className="
-        overflow-hidden
-        rounded-lg
-        border
-        border-gray-700
-        bg-white
-        shadow-lg
-      "
+  overflow-hidden
+  rounded-lg
+  border
+  border-gray-700
+  bg-gray-200
+  shadow-[0_4px_12px_rgba(0,0,0,0.18)]
+"
     >
       {/* Joint header */}
       <div
@@ -35,48 +34,46 @@ export function JointCard({ joint }: JointCardProps) {
           <div
             className="
               flex
-              h-8
-              w-8
+              w-fit
+              h-fit
+              px-2
+              py-1
               items-center
               justify-center
               rounded
               border
-              border-gray-300
-              bg-gray-50
+              bg-transparent
               text-xs
               font-semibold
             "
           >
-            {jointNumber}
-          </div>
-
-          <span
-            className="
+            <span
+              className="
               text-sm
               font-semibold
               uppercase
               tracking-wide
             "
-          >
-            Joint {jointNumber}
-          </span>
+            >
+              Joint {jointNumber}
+            </span>
+          </div>
         </div>
 
         <div className="ml-auto flex items-center gap-2">
           <span
-            className="
-              h-2
-              w-2
-              rounded-full
-              bg-green-600
-            "
+            className={`
+                h-2
+                w-2
+                rounded-full
+                ${joint.enabled ? "bg-green-600" : "bg-red-600"}
+              `}
           />
 
           <span
             className="
-              text-[10px]
-              font-medium
-            "
+              text-[14px]
+              font-medium "
           >
             ONLINE
           </span>
@@ -93,7 +90,7 @@ export function JointCard({ joint }: JointCardProps) {
         <div className="flex flex-col justify-center px-3 py-2">
           {/* Info */}
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+            <span className="text-[14px] font-semibold uppercase tracking-wider text-gray-500">
               INFO:
             </span>
             <span className="text-xs text-gray-700">{joint.info || "N/A"}</span>
@@ -101,7 +98,7 @@ export function JointCard({ joint }: JointCardProps) {
 
           {/* Error */}
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+            <span className="text-[14px] font-semibold uppercase tracking-wider text-gray-500">
               ERROR:
             </span>
             <span

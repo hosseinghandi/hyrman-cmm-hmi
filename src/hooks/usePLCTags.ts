@@ -15,14 +15,14 @@ interface PlcAxis {
 }
 
 interface PlcJoint {
+  virtual: PlcAxis;
   axis1: PlcAxis;
   axis2: PlcAxis;
-  virtual: PlcAxis;
 }
 
 interface PlcData {
-  axis: Record<string, PlcJoint>;
-  sensors: unknown;
+  axis: PlcJoint[];
+  sensors: unknown[];
 }
 
 function createMotor(axis: PlcAxis) {
@@ -35,27 +35,38 @@ function createMotor(axis: PlcAxis) {
   };
 }
 
-function mapJoints(axisData: Record<string, PlcJoint>): Joint[] {
-  return Object.values(axisData).map((joint, index) => ({
-    id: index + 1,
+function mapJoints(axisData: PlcJoint[]): Joint[] {
+  if (!Array.isArray(axisData)) {
+    return [];
+  }
 
-    motor1: createMotor(joint.axis1),
-    motor2: createMotor(joint.axis2),
-    virtualMotor: createMotor(joint.virtual),
+  return axisData.map((joint, index) => {
+    const jointId = index + 1;
 
-    enabled:
+    const motor1 = createMotor(joint.axis1);
+    const motor2 = createMotor(joint.axis2);
+    const virtualMotor = createMotor(joint.virtual);
+
+    const enabled =
       joint.axis1.bPowerOnDone ||
       joint.axis2.bPowerOnDone ||
-      joint.virtual.bPowerOnDone,
+      joint.virtual.bPowerOnDone;
 
-    info: "",
-    error:
+    const hasError =
       joint.axis1.bErrorActive ||
       joint.axis2.bErrorActive ||
-      joint.virtual.bErrorActive
-        ? "Motor error"
-        : "",
-  }));
+      joint.virtual.bErrorActive;
+
+    return {
+      id: jointId,
+      motor1,
+      motor2,
+      virtualMotor,
+      enabled,
+      info: "",
+      error: hasError ? "Motor error" : "",
+    };
+  });
 }
 
 export function usePLCTags() {
@@ -63,6 +74,7 @@ export function usePLCTags() {
     name: "CMM",
     connected: false,
     joints: [],
+    sensors: [],
   });
 
   const [error, setError] = useState("");
@@ -78,14 +90,54 @@ export function usePLCTags() {
       }
 
       const data = result.data as PlcData;
-      console.log(data);
+
+      /*
+       * The PLC axis data is an array.
+       *
+       * axis[0] -> Joint 1
+       * axis[1] -> Joint 2
+       * axis[2] -> Joint 3
+       * ...
+       *
+       * We do NOT use Object.entries().
+       */
+
+      const axisData = Array.isArray(data.axis) ? data.axis : [];
+
+      /*
+       * Sensors are deliberately NOT interpreted.
+       *
+       * We only preserve the array because the UI needs
+       * to know sensors.length.
+       */
+
+      const sensorData = Array.isArray(data.sensors) ? data.sensors : [];
+
+      const joints = mapJoints(axisData);
+
+      /*
+       * IMPORTANT:
+       *
+       * machine contains the complete PLC-derived data.
+       * User settings are NOT applied here.
+       */
       setMachine({
         name: "CMM",
         connected: true,
-        joints: mapJoints(data.axis),
+        joints,
+        sensors: sensorData,
       });
 
       setError("");
+
+      console.log("PLC axis count:", axisData.length);
+
+      console.log("PLC sensor count:", sensorData.length);
+
+      console.log(
+        "Joint IDs:",
+        joints.map((joint) => joint.id),
+      );
     } catch (error) {
       setMachine((previous) => ({
         ...previous,
@@ -101,7 +153,9 @@ export function usePLCTags() {
 
     const timer = setInterval(readPLC, 500);
 
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+    };
   }, []);
 
   return {

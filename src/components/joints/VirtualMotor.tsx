@@ -1,10 +1,15 @@
 import type { Motor } from "../../types/motor";
-
+import { ServoMotorIcon } from "../../utilits/getIcon";
+import { useState } from "react";
 interface VirtualMotorProps {
   motor: Motor;
 }
 
 export function VirtualMotor({ motor }: VirtualMotorProps) {
+  const [enabled, setEnabled] = useState(motor.enabled);
+  const handleToggleMotor = () => {
+    setEnabled((current) => !current);
+  };
   return (
     <div className="border-gray-400 p-3">
       {/* Header */}
@@ -12,8 +17,16 @@ export function VirtualMotor({ motor }: VirtualMotorProps) {
         <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
           Virtual Motor
         </span>
-
-        <span className="h-2 w-2 rounded-full bg-green-600" />
+        <button
+          type="button"
+          onClick={handleToggleMotor}
+          className="rounded-md p-1 transition-opacity hover:opacity-75"
+        >
+          {/* <button type="button" onClick={toggleMotor} disabled={loading}> */}
+          {/* <ServoMotorIcon online={enabled} /> */}
+          {/* </button> */}
+          <ServoMotorIcon online={enabled} className="cursor-pointer" />
+        </button>
       </div>
 
       {/* Position */}
