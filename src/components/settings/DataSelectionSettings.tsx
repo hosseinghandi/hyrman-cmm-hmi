@@ -62,7 +62,7 @@ export function DataSelectionSettings({
           onMouseDown={(event) => event.stopPropagation()}
         >
           {/* HEADER */}
-          <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+          <div className="flex items-center justify-between px-6 py-4">
             <div>
               <h2 className="text-xl font-semibold text-gray-800">
                 Data selection
@@ -108,7 +108,7 @@ export function DataSelectionSettings({
                       return (
                         <label
                           key={`joint-selection-${jointId}`}
-                          className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 p-3 transition hover:bg-gray-50"
+                          className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-400 p-3 transition hover:bg-gray-50"
                         >
                           <input
                             type="checkbox"
@@ -155,7 +155,7 @@ export function DataSelectionSettings({
                         return (
                           <label
                             key={`sensor-selection-${sensorId}`}
-                            className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 p-3 transition hover:bg-gray-50"
+                            className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-400 p-3 transition hover:bg-gray-50"
                           >
                             <input
                               type="checkbox"

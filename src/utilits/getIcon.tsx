@@ -141,6 +141,54 @@ function ServoMotorIcon({
   );
 }
 
+function ConnectionIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={`h-5 w-5`}
+      aria-hidden="true"
+    >
+      {/* Connection line */}
+      <path
+        d="M8 12H16"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+
+      {/* Left node */}
+      <circle cx="6" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.8" />
+
+      {/* Right node */}
+      <circle cx="18" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.8" />
+
+      {/* Upper connection */}
+      <path
+        d="M8 10L11 7"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+
+      {/* Lower connection */}
+      <path
+        d="M8 14L11 17"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+
+      {/* Upper node */}
+      <circle cx="13" cy="5" r="2" stroke="currentColor" strokeWidth="1.8" />
+
+      {/* Lower node */}
+      <circle cx="13" cy="19" r="2" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
 export {
   RobotIcon,
   AxisIcon,
@@ -148,4 +196,5 @@ export {
   UserIcon,
   SettingsIcon,
   ServoMotorIcon,
+  ConnectionIcon,
 };

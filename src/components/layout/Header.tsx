@@ -6,6 +6,7 @@ import {
   SettingsIcon,
   AxisIcon,
   UserIcon,
+  ConnectionIcon,
 } from "../../utilits/getIcon";
 
 import { ClientSelector } from "./ClientSelector";
@@ -84,7 +85,7 @@ export function Header({
 
   return (
     <>
-      <header className="mx-4 mt-2 rounded-lg border border-[#D7DDE2] bg-[#F9FAFA]">
+      <header className="mx-4  rounded-lg border border-[#D7DDE2] bg-[#F9FAFA]">
         <div className="flex h-16 items-center px-4">
           {/* LEFT SIDE */}
           <div className="flex shrink-0 items-center gap-4">
@@ -133,7 +134,12 @@ export function Header({
             />
 
             {/* CHECK CONNECTION */}
-            <button
+            <ActionButton
+              icon={<ConnectionIcon />}
+              label="CHECK CONNECTION"
+              onClick={() => setShowConnectionCheck(true)}
+            />
+            {/* <button
               type="button"
               onClick={() => setShowConnectionCheck(true)}
               className="
@@ -147,7 +153,7 @@ export function Header({
               <span className="text-xs font-semibold tracking-wide">
                 CHECK CONNECTION
               </span>
-            </button>
+            </button> */}
 
             {/* SETTINGS GEAR */}
             <button

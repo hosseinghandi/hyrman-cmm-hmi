@@ -1,27 +1,29 @@
 import { useCallback, useRef, useState } from "react";
 
+export type CheckStatus = "idle" | "checking" | "success" | "error" | "warning";
+
 export interface CheckResult {
   name: string;
-  success: boolean | null;
+  status: CheckStatus;
   message?: string;
 }
 
 const INITIAL_CHECKS: CheckResult[] = [
   {
     name: "Backend server",
-    success: null,
+    status: "idle",
   },
   {
     name: "Router TCP connection",
-    success: null,
+    status: "idle",
   },
   {
     name: "ADS connection",
-    success: null,
+    status: "idle",
   },
   {
     name: "PLC Runtime",
-    success: null,
+    status: "idle",
   },
 ];
 
@@ -32,15 +34,9 @@ export function useCheckConnection() {
 
   const [checks, setChecks] = useState<CheckResult[]>(INITIAL_CHECKS);
 
-  // Prevent two connection checks from running
-  // at the same time.
   const checkRunningRef = useRef(false);
 
   const runCheck = useCallback(async () => {
-    // --------------------------------------------------------
-    // PREVENT MULTIPLE CHECKS
-    // --------------------------------------------------------
-
     if (checkRunningRef.current) {
       return;
     }
@@ -48,211 +44,273 @@ export function useCheckConnection() {
     checkRunningRef.current = true;
     setChecking(true);
 
+    // --------------------------------------------------------
+    // SHOW "CHECKING" IMMEDIATELY
+    // --------------------------------------------------------
+
     setChecks(
       INITIAL_CHECKS.map((check) => ({
         ...check,
+        status: "checking",
       })),
     );
 
+    // ========================================================
+    // 1. BACKEND SERVER
+    // ========================================================
+
+    let backendStatus: CheckStatus = "error";
+    let backendMessage = "";
+
     try {
-      // ======================================================
-      // 1. CHECK BACKEND
-      // ======================================================
+      const response = await fetchWithTimeout(
+        "http://localhost:3001/",
+        REQUEST_TIMEOUT,
+      );
 
-      let backendConnected = false;
-      let backendMessage = "";
-
-      try {
-        const backendResponse = await fetchWithTimeout(
-          "http://localhost:3001/",
-          REQUEST_TIMEOUT,
-        );
-
-        if (!backendResponse.ok) {
-          throw new Error(`Backend returned HTTP ${backendResponse.status}`);
-        }
-
-        const backendData = await backendResponse.json();
-
-        backendConnected = true;
-
-        backendMessage = backendData.value
-          ? "Backend is running"
-          : "Backend is running";
-      } catch (error) {
-        backendConnected = false;
-
-        backendMessage =
-          error instanceof Error
-            ? error.message
-            : "Cannot reach backend server";
+      if (!response.ok) {
+        throw new Error(`Backend returned HTTP ${response.status}`);
       }
 
-      // ======================================================
-      // 2. CHECK ADS / PLC
-      // ======================================================
+      const data = await response.json();
 
-      let adsConnected = false;
-      let adsMessage = "";
+      backendStatus = "success";
 
-      let plcConnected = false;
-      let plcMessage = "";
-
-      if (backendConnected) {
-        try {
-          const plcResponse = await fetchWithTimeout(
-            "http://localhost:3001/api/read-plc",
-            REQUEST_TIMEOUT,
-          );
-
-          if (!plcResponse.ok) {
-            let errorMessage = `PLC request returned HTTP ${plcResponse.status}`;
-
-            try {
-              const errorData = await plcResponse.json();
-
-              if (errorData.error) {
-                errorMessage = errorData.error;
-              }
-            } catch {
-              // Ignore JSON parsing error.
-            }
-
-            throw new Error(errorMessage);
-          }
-
-          const plcData = await plcResponse.json();
-
-          if (plcData.success) {
-            // ----------------------------------------------
-            // ADS
-            // ----------------------------------------------
-
-            adsConnected = true;
-            adsMessage = "ADS connection successful";
-
-            // ----------------------------------------------
-            // PLC Runtime
-            // ----------------------------------------------
-
-            plcConnected = true;
-            plcMessage = "PLC Runtime responding";
-          } else {
-            adsConnected = false;
-            adsMessage = plcData.error || "ADS connection failed";
-
-            plcConnected = false;
-            plcMessage = "PLC Runtime not responding";
-          }
-        } catch (error) {
-          const message =
-            error instanceof Error ? error.message : "PLC communication failed";
-
-          adsConnected = false;
-          adsMessage = message;
-
-          plcConnected = false;
-          plcMessage = "PLC Runtime not responding";
-        }
-      } else {
-        adsConnected = false;
-        adsMessage = "Backend is not reachable";
-
-        plcConnected = false;
-        plcMessage = "Backend is not reachable";
-      }
-
-      // ======================================================
-      // 3. ROUTER TCP CONNECTION
-      // ======================================================
-      //
-      // The browser cannot directly open:
-      //
-      // 192.168.0.11:48898
-      //
-      // Therefore we use the existing ADS/PLC connection
-      // as confirmation that the router path is working.
-      //
-
-      const routerConnected = adsConnected;
-
-      const routerMessage = routerConnected
-        ? "Router TCP connection is working"
-        : "Router connection could not be verified";
-
-      // ======================================================
-      // 4. UPDATE RESULTS
-      // ======================================================
-
-      setChecks([
-        {
-          name: "Backend server",
-          success: backendConnected,
-          message: backendMessage,
-        },
-
-        {
-          name: "Router TCP connection",
-          success: routerConnected,
-          message: routerMessage,
-        },
-
-        {
-          name: "ADS connection",
-          success: adsConnected,
-          message: adsMessage,
-        },
-
-        {
-          name: "PLC Runtime",
-          success: plcConnected,
-          message: plcMessage,
-        },
-      ]);
+      backendMessage = data.value
+        ? "Backend is running and PLC is connected"
+        : "Backend is running";
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Connection check failed";
+      backendStatus = "error";
 
-      setChecks([
-        {
-          name: "Backend server",
-          success: false,
-          message,
-        },
+      backendMessage =
+        error instanceof Error ? error.message : "Cannot reach backend server";
+    }
 
-        {
-          name: "Router TCP connection",
-          success: false,
-          message: "Connection check failed",
-        },
+    // --------------------------------------------------------
+    // Update backend immediately
+    // --------------------------------------------------------
 
-        {
-          name: "ADS connection",
-          success: false,
-          message: "Connection check failed",
-        },
+    setChecks((current) =>
+      updateCheck(current, "Backend server", {
+        status: backendStatus,
+        message: backendMessage,
+      }),
+    );
 
-        {
-          name: "PLC Runtime",
-          success: false,
-          message: "Connection check failed",
-        },
-      ]);
-    } finally {
-      // ------------------------------------------------------
-      // VERY IMPORTANT
-      // ------------------------------------------------------
-      //
-      // Always unlock the check, even if an error happens.
-      //
+    // ========================================================
+    // IF BACKEND IS DOWN
+    // ========================================================
+
+    if (backendStatus !== "success") {
+      setChecks((current) => {
+        let updated = current;
+
+        updated = updateCheck(updated, "Router TCP connection", {
+          status: "warning",
+          message: "Cannot check because backend is unavailable",
+        });
+
+        updated = updateCheck(updated, "ADS connection", {
+          status: "warning",
+          message: "Cannot check because backend is unavailable",
+        });
+
+        updated = updateCheck(updated, "PLC Runtime", {
+          status: "warning",
+          message: "Cannot check because backend is unavailable",
+        });
+
+        return updated;
+      });
 
       checkRunningRef.current = false;
       setChecking(false);
+
+      return;
     }
+
+    // ========================================================
+    // 2. PLC / ADS REQUEST
+    // ========================================================
+
+    let adsStatus: CheckStatus = "error";
+    let adsMessage = "";
+
+    let plcStatus: CheckStatus = "error";
+    let plcMessage = "";
+
+    try {
+      const response = await fetchWithTimeout(
+        "http://localhost:3001/api/read-plc",
+        REQUEST_TIMEOUT,
+      );
+
+      // ------------------------------------------------------
+      // HTTP ERROR
+      // ------------------------------------------------------
+
+      if (!response.ok) {
+        let errorMessage = `PLC request returned HTTP ${response.status}`;
+
+        try {
+          const errorData = await response.json();
+
+          if (errorData.error) {
+            errorMessage = errorData.error;
+          }
+        } catch {
+          // Ignore invalid JSON.
+        }
+
+        throw new Error(errorMessage);
+      }
+
+      // ------------------------------------------------------
+      // PARSE RESPONSE
+      // ------------------------------------------------------
+
+      const data = await response.json();
+
+      // ------------------------------------------------------
+      // SUCCESS
+      // ------------------------------------------------------
+
+      if (data.success) {
+        /*
+         * The request successfully passed through:
+         *
+         * Browser
+         *     ↓
+         * Express
+         *     ↓
+         * ADS client
+         *     ↓
+         * PLC
+         *
+         * Therefore ADS communication is working.
+         */
+
+        adsStatus = "success";
+        adsMessage = "ADS communication successful";
+
+        plcStatus = "success";
+        plcMessage = "PLC Runtime is responding";
+      } else {
+        /*
+         * Backend answered correctly,
+         * but PLC communication failed.
+         *
+         * Backend is therefore still healthy.
+         */
+
+        adsStatus = "error";
+
+        adsMessage = data.error || "ADS communication failed";
+
+        plcStatus = "error";
+
+        plcMessage = "PLC Runtime did not respond";
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "PLC communication failed";
+
+      /*
+       * Important:
+       *
+       * We do NOT mark the backend as failed here.
+       *
+       * The backend already answered successfully.
+       */
+
+      adsStatus = "error";
+      adsMessage = message;
+
+      plcStatus = "error";
+      plcMessage = "PLC Runtime could not be reached";
+    }
+
+    // ========================================================
+    // 3. ROUTER TCP
+    // ========================================================
+
+    /*
+     * Browser cannot directly test:
+     *
+     * 192.168.0.11:48898
+     *
+     * without a backend endpoint.
+     *
+     * So:
+     *
+     * ADS success
+     *     ↓
+     * router path is very likely working
+     *
+     * ADS failure
+     *     ↓
+     * router cannot be confirmed
+     */
+
+    let routerStatus: CheckStatus;
+    let routerMessage: string;
+
+    if (adsStatus === "success") {
+      routerStatus = "success";
+      routerMessage = "Router path confirmed through ADS communication";
+    } else {
+      routerStatus = "warning";
+      routerMessage =
+        "Router TCP connection could not be independently verified";
+    }
+
+    // ========================================================
+    // 4. UPDATE REMAINING RESULTS
+    // ========================================================
+
+    setChecks((current) => [
+      ...current.map((check) => {
+        switch (check.name) {
+          case "Router TCP connection":
+            return {
+              ...check,
+              status: routerStatus,
+              message: routerMessage,
+            };
+
+          case "ADS connection":
+            return {
+              ...check,
+              status: adsStatus,
+              message: adsMessage,
+            };
+
+          case "PLC Runtime":
+            return {
+              ...check,
+              status: plcStatus,
+              message: plcMessage,
+            };
+
+          default:
+            return check;
+        }
+      }),
+    ]);
+
+    // ========================================================
+    // FINISH
+    // ========================================================
+
+    checkRunningRef.current = false;
+    setChecking(false);
   }, []);
 
+  // ==========================================================
+  // RESET
+  // ==========================================================
+
   const resetChecks = useCallback(() => {
-    // Don't reset while a check is running.
     if (checkRunningRef.current) {
       return;
     }
@@ -264,23 +322,52 @@ export function useCheckConnection() {
     );
   }, []);
 
+  // ==========================================================
+  // OVERALL STATUS
+  // ==========================================================
+
   const isSuccess =
-    !checking && checks.every((check) => check.success === true);
+    !checking && checks.every((check) => check.status === "success");
 
   const hasFailed =
-    !checking && checks.some((check) => check.success === false);
+    !checking && checks.some((check) => check.status === "error");
 
-  const hasResult = checks.some((check) => check.success !== null);
+  const hasWarning =
+    !checking && checks.some((check) => check.status === "warning");
+
+  const hasResult = checks.some((check) => check.status !== "idle");
 
   return {
     checking,
     checks,
+
     isSuccess,
     hasFailed,
+    hasWarning,
     hasResult,
+
     runCheck,
     resetChecks,
   };
+}
+
+// ==========================================================
+// UPDATE ONE CHECK
+// ==========================================================
+
+function updateCheck(
+  checks: CheckResult[],
+  name: string,
+  update: Partial<CheckResult>,
+): CheckResult[] {
+  return checks.map((check) =>
+    check.name === name
+      ? {
+          ...check,
+          ...update,
+        }
+      : check,
+  );
 }
 
 // ==========================================================
@@ -303,9 +390,7 @@ async function fetchWithTimeout(
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
-      throw new Error(
-        `Connection check timed out after ${timeout / 1000} seconds`,
-      );
+      throw new Error(`Request timed out after ${timeout / 1000} seconds`);
     }
 
     throw error;

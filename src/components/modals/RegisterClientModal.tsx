@@ -16,7 +16,7 @@ function InputField({
 }: InputFieldProps) {
   return (
     <div>
-      <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-gray-600">
+      <label className="mb-1 block text-[12px] font-semibold uppercase tracking-wide text-gray-600">
         {label}
         {required && <span className="ml-1 text-red-500">*</span>}
       </label>
@@ -31,6 +31,7 @@ function InputField({
           w-full
           rounded-md
           border
+          border-gray-400
           bg-white
           px-3
           text-xs
@@ -192,19 +193,17 @@ export function RegisterClientModal({
             shrink-0
             items-center
             justify-between
-            border-b
-            border-gray-300
             bg-gray-50
             px-5
             py-3
           "
         >
           <div>
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-900">
+            <h2 className=" font-semibold uppercase tracking-wide text-gray-900">
               Register Client
             </h2>
 
-            <p className="mt-0.5 text-[10px] text-gray-500">
+            <p className="mt-0.5 text-[14px] text-gray-500">
               Configure ADS communication parameters
             </p>
           </div>

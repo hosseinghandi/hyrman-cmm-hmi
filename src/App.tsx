@@ -130,7 +130,7 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-100">
+    <div className="mt-0 min-h-screen bg-[#1e1e1e] pt-4 px-10">
       {/* ========================================================
           HEADER
       ======================================================== */}

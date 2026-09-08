@@ -27,10 +27,12 @@ async function connectToPlc() {
   try {
     const connection = await client.connect();
     plcConnected = true;
-    console.log("Connected to PLC");
-    console.log("Target AMS:", connection.targetAmsNetId);
-    console.log("Local AMS:", connection.localAmsNetId);
-    console.log("Local ADS Port:", connection.localAdsPort);
+    if (plcConnected) {
+      console.log("Connected to PLC");
+      console.log("Target AMS:", connection.targetAmsNetId);
+      console.log("Local AMS:", connection.localAmsNetId);
+      console.log("Local ADS Port:", connection.localAdsPort);
+    }
   } catch (error) {
     plcConnected = false;
     console.error("PLC connection error:", error);

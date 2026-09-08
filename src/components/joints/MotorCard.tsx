@@ -26,17 +26,32 @@ export function MotorCard({ motorNumber, motor }: MotorCardProps) {
         <button
           type="button"
           onClick={handleToggleMotor}
-          className="rounded-md p-1 transition-opacity hover:opacity-75"
+          className="
+              flex
+              h-9
+              w-9
+              items-center
+              justify-center
+              rounded-md
+              transition-all
+              duration-150
+              hover:scale-105
+              cursor-pointer
+            "
           aria-label={
             enabled
               ? `Disable motor ${motorNumber}`
               : `Enable motor ${motorNumber}`
           }
         >
-          {/* <button type="button" onClick={toggleMotor} disabled={loading}> */}
-          {/* <ServoMotorIcon online={enabled} /> */}
-          {/* </button> */}
-          <ServoMotorIcon online={enabled} className="cursor-pointer" />
+          <ServoMotorIcon
+            online={enabled}
+            className="
+      transition-transform
+      duration-150
+      group-hover:scale-110
+    "
+          />
         </button>
       </div>
 
