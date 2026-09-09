@@ -156,6 +156,7 @@ export function RegisterClientModal({
     };
 
     onSave(cleanedClient);
+    onClose();
   };
 
   return (

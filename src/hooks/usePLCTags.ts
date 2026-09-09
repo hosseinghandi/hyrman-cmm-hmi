@@ -1,30 +1,10 @@
 import { useEffect, useState } from "react";
+
 import type { Machine } from "../types/machine";
 import type { Joint } from "../types/joint";
-
+import type { ClientFormData } from "../types/form";
+import type { PlcAxis, PlcData, PlcJoint } from "../types/PLCtags";
 const API_URL = "http://localhost:3001";
-
-interface PlcAxis {
-  bErrorActive: boolean;
-  bPowerOnDone: boolean;
-  bStandstill: boolean;
-  rActualPosition: number;
-  rActualVelocity: number;
-  rActualTorque: number;
-  rEcondersError: number;
-}
-
-interface PlcJoint {
-  virtual: PlcAxis;
-  axis1: PlcAxis;
-  axis2: PlcAxis;
-}
-
-interface PlcData {
-  axis: PlcJoint[];
-  sensors: unknown[];
-  control: unknown[];
-}
 
 function createMotor(axis: PlcAxis) {
   return {
@@ -42,8 +22,6 @@ function mapJoints(axisData: PlcJoint[]): Joint[] {
   }
 
   return axisData.map((joint, index) => {
-    const jointId = index + 1;
-
     const motor1 = createMotor(joint.axis1);
     const motor2 = createMotor(joint.axis2);
     const virtualMotor = createMotor(joint.virtual);
@@ -59,7 +37,7 @@ function mapJoints(axisData: PlcJoint[]): Joint[] {
       joint.virtual.bErrorActive;
 
     return {
-      id: jointId,
+      id: index + 1,
       motor1,
       motor2,
       virtualMotor,
@@ -70,9 +48,9 @@ function mapJoints(axisData: PlcJoint[]): Joint[] {
   });
 }
 
-export function usePLCTags() {
+export function usePLCTags(client: ClientFormData | undefined) {
   const [machine, setMachine] = useState<Machine>({
-    name: "CMM",
+    name: client?.name ?? "New client",
     connected: false,
     joints: [],
     sensors: [],
@@ -80,6 +58,59 @@ export function usePLCTags() {
   });
 
   const [error, setError] = useState("");
+
+  async function connectToPLC() {
+    if (!client) {
+      return false;
+    }
+
+    try {
+      const plcConfig = {
+        targetAmsNetId: client.targetAmsNetId,
+        targetAdsPort: Number(client.targetAdsPort),
+        routerAddress: client.routerAddress,
+        routerTcpPort: Number(client.routerTcpPort),
+        localAmsNetId: client.localAmsNetId,
+        localAdsPort: Number(client.localAdsPort),
+        rawClient: false,
+      };
+      const response = await fetch(`${API_URL}/api/StartConnectingPLC`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(plcConfig),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "PLC connection failed");
+      }
+
+      setMachine((previous) => ({
+        ...previous,
+        name: client.name,
+        connected: true,
+      }));
+
+      setError("");
+
+      return true;
+    } catch (error) {
+      setMachine((previous) => ({
+        ...previous,
+        name: client.name,
+        connected: false,
+      }));
+
+      setError(
+        error instanceof Error ? error.message : "PLC connection failed",
+      );
+
+      return false;
+    }
+  }
 
   async function readPLC() {
     try {
@@ -93,39 +124,16 @@ export function usePLCTags() {
 
       const data = result.data as PlcData;
 
-      /*
-       * The PLC axis data is an array.
-       *
-       * axis[0] -> Joint 1
-       * axis[1] -> Joint 2
-       * axis[2] -> Joint 3
-       * ...
-       *
-       * We do NOT use Object.entries().
-       */
-
       const axisData = Array.isArray(data.axis) ? data.axis : [];
 
-      /*
-       * Sensors are deliberately NOT interpreted.
-       *
-       * We only preserve the array because the UI needs
-       * to know sensors.length.
-       */
-
       const sensorData = Array.isArray(data.sensors) ? data.sensors : [];
-      const controlData = Array.isArray(data.control) ? data.sensors : [];
-      console.log(sensorData);
+
+      const controlData = Array.isArray(data.control) ? data.control : [];
+
       const joints = mapJoints(axisData);
 
-      /*
-       * IMPORTANT:
-       *
-       * machine contains the complete PLC-derived data.
-       * User settings are NOT applied here.
-       */
       setMachine({
-        name: "CMM",
+        name: client?.name ?? "",
         connected: true,
         joints,
         sensors: sensorData,
@@ -133,18 +141,10 @@ export function usePLCTags() {
       });
 
       setError("");
-
-      console.log("PLC axis count:", axisData.length);
-
-      console.log("PLC sensor count:", sensorData.length);
-
-      console.log(
-        "Joint IDs:",
-        joints.map((joint) => joint.id),
-      );
     } catch (error) {
       setMachine((previous) => ({
         ...previous,
+        name: client?.name ?? "",
         connected: false,
       }));
 
@@ -153,14 +153,47 @@ export function usePLCTags() {
   }
 
   useEffect(() => {
-    readPLC();
+    if (!client) {
+      setMachine((previous) => ({
+        ...previous,
+        name: "",
+        connected: false,
+      }));
 
-    const timer = setInterval(readPLC, 500);
+      setError("");
+
+      return;
+    }
+
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let cancelled = false;
+
+    async function start() {
+      const connected = await connectToPLC();
+
+      if (!connected || cancelled) {
+        return;
+      }
+
+      await readPLC();
+
+      if (cancelled) {
+        return;
+      }
+
+      timer = setInterval(readPLC, 1000);
+    }
+
+    start();
 
     return () => {
-      clearInterval(timer);
+      cancelled = true;
+
+      if (timer) {
+        clearInterval(timer);
+      }
     };
-  }, []);
+  }, [client]);
 
   return {
     machine,
