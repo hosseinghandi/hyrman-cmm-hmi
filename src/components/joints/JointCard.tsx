@@ -1,13 +1,25 @@
-import type { Joint } from "../../types/joint";
+import type { AxisControlST } from "../../types/AxisControlST";
+import type { JointST } from "../../types/JointST";
+import type { SensorsST } from "../../types/SensorsST";
+// import type { joint } from "../../types/joint";
+
 import { MotorCard } from "./MotorCard";
 import { VirtualMotor } from "./VirtualMotor";
 
 interface JointCardProps {
-  joint: Joint;
+  jointID: number;
+  joint: JointST;
+  sensors: SensorsST;
+  control: AxisControlST;
 }
 
-export function JointCard({ joint }: JointCardProps) {
-  const jointNumber = String(joint.id).padStart(2, "0");
+export function JointCard({
+  jointID,
+  joint,
+  sensors,
+  control,
+}: JointCardProps) {
+  const jointNumber = jointID + 1;
 
   return (
     <article
@@ -53,12 +65,12 @@ export function JointCard({ joint }: JointCardProps) {
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          <span
+          {/* <span
             className={`
               h-2
               w-2
               rounded-full
-              ${joint.enabled ? "animate-pulse bg-emerald-500" : "bg-red-500"}
+              ${control.bEnableMotor1 ? "animate-pulse bg-emerald-500" : "bg-red-500"}
             `}
           />
 
@@ -71,8 +83,8 @@ export function JointCard({ joint }: JointCardProps) {
               ${joint.enabled ? "text-emerald-700" : "text-red-700"}
             `}
           >
-            {joint.enabled ? "Online" : "Offline"}
-          </span>
+            {joint ? "Online" : "Offline"}
+          </span> */}
         </div>
       </div>
 
@@ -85,17 +97,25 @@ export function JointCard({ joint }: JointCardProps) {
           divide-gray-400
         "
       >
-        <MotorCard motorNumber={1} motor={joint.motor1} />
-        <MotorCard motorNumber={2} motor={joint.motor2} />
-        <VirtualMotor motor={joint.virtualMotor} />
+        <MotorCard
+          motorNumber={1}
+          joint={joint.axis1}
+          enableMotor={control.bEnableMotor1}
+        />
+        <MotorCard
+          motorNumber={2}
+          joint={joint.axis2}
+          enableMotor={control.bEnableMotor2}
+        />
+        <VirtualMotor virtualMotor={joint.virtual} />
       </div>
-
-      {/* Status */}
+      {/* 
+      
 
       <div className="border-t border-gray-400">
-        {joint.info || joint.error ? (
+        {joint || joint.error ? (
           <div className="space-y-1 px-3 py-2">
-            {/* Info */}
+           
             <div className="flex items-center gap-2">
               <span
                 className="
@@ -114,7 +134,7 @@ export function JointCard({ joint }: JointCardProps) {
               </span>
             </div>
 
-            {/* Error */}
+            
             <div className="flex items-center gap-2">
               <span
                 className="
@@ -151,7 +171,7 @@ export function JointCard({ joint }: JointCardProps) {
             Nothing
           </span>
         )}
-      </div>
+      </div> */}
     </article>
   );
 }

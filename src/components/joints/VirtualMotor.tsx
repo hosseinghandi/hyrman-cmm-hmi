@@ -1,12 +1,13 @@
 import type { Motor } from "../../types/motor";
+import type { JointST } from "../../types/JointST";
 import { ServoMotorIcon } from "../../utilits/getIcon";
 import { useState } from "react";
 interface VirtualMotorProps {
-  motor: Motor;
+  virtualMotor: JointST["virtual"];
 }
 
-export function VirtualMotor({ motor }: VirtualMotorProps) {
-  const [enabled, setEnabled] = useState(motor.enabled);
+export function VirtualMotor({ virtualMotor }: VirtualMotorProps) {
+  const [enabled, setEnabled] = useState(virtualMotor.bPowerOnDone);
   const handleToggleMotor = () => {
     setEnabled((current) => !current);
   };
@@ -32,11 +33,6 @@ export function VirtualMotor({ motor }: VirtualMotorProps) {
               hover:scale-105
               cursor-pointer
             "
-          // aria-label={
-          //   enabled
-          //     ? `Disable motor ${motorNumber}`
-          //     : `Enable motor ${motorNumber}`
-          // }
         >
           <ServoMotorIcon
             online={enabled}
@@ -54,7 +50,7 @@ export function VirtualMotor({ motor }: VirtualMotorProps) {
         <div className="text-[10px] text-gray-500">POSITION</div>
 
         <div className="text-base font-semibold text-gray-900">
-          {motor.position.toFixed(1)}°
+          {virtualMotor.rActualPosition.toFixed(1)}°
         </div>
       </div>
 
@@ -64,7 +60,7 @@ export function VirtualMotor({ motor }: VirtualMotorProps) {
           <div className="text-[10px] text-gray-500">SPEED</div>
 
           <div className="text-xs font-medium text-gray-900">
-            {motor.speed.toFixed(1)}
+            {virtualMotor.rActualVelocity.toFixed(1)}
           </div>
         </div>
 
@@ -72,7 +68,7 @@ export function VirtualMotor({ motor }: VirtualMotorProps) {
           <div className="text-[10px] text-gray-500">CURRENT</div>
 
           <div className="text-xs font-medium text-gray-900">
-            {motor.current.toFixed(3)} A
+            {virtualMotor.rDCBus.toFixed(3)} A
           </div>
         </div>
       </div>

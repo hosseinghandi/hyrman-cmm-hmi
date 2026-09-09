@@ -1,68 +1,27 @@
 import { useEffect, useState } from "react";
-
 import type { Machine } from "../types/machine";
-import type { Joint } from "../types/joint";
 import type { ClientFormData } from "../types/form";
-import type { PlcAxis, PlcData, PlcJoint } from "../types/PLCtags";
+
+import type { PlcData } from "../types/PLCData";
+
 const API_URL = "http://localhost:3001";
 
-function createMotor(axis: PlcAxis) {
-  return {
-    position: axis.rActualPosition,
-    speed: axis.rActualVelocity,
-    current: axis.rActualTorque,
-    enabled: axis.bPowerOnDone,
-    error: axis.bErrorActive,
-  };
-}
-
-function mapJoints(axisData: PlcJoint[]): Joint[] {
-  if (!Array.isArray(axisData)) {
-    return [];
-  }
-
-  return axisData.map((joint, index) => {
-    const motor1 = createMotor(joint.axis1);
-    const motor2 = createMotor(joint.axis2);
-    const virtualMotor = createMotor(joint.virtual);
-
-    const enabled =
-      joint.axis1.bPowerOnDone ||
-      joint.axis2.bPowerOnDone ||
-      joint.virtual.bPowerOnDone;
-
-    const hasError =
-      joint.axis1.bErrorActive ||
-      joint.axis2.bErrorActive ||
-      joint.virtual.bErrorActive;
-
-    return {
-      id: index + 1,
-      motor1,
-      motor2,
-      virtualMotor,
-      enabled,
-      info: "",
-      error: hasError ? "Motor error" : "",
-    };
-  });
-}
-
-export function usePLCTags(client: ClientFormData | undefined) {
+export function usePLCTags(
+  client: ClientFormData | undefined,
+  clientName: string,
+) {
   const [machine, setMachine] = useState<Machine>({
-    name: client?.name ?? "New client",
+    name: clientName,
     connected: false,
     joints: [],
     sensors: [],
-    control: [],
+    axisCtrl: [],
   });
 
   const [error, setError] = useState("");
 
   async function connectToPLC() {
-    if (!client) {
-      return false;
-    }
+    if (!client) return false;
 
     try {
       const plcConfig = {
@@ -74,6 +33,7 @@ export function usePLCTags(client: ClientFormData | undefined) {
         localAdsPort: Number(client.localAdsPort),
         rawClient: false,
       };
+
       const response = await fetch(`${API_URL}/api/StartConnectingPLC`, {
         method: "POST",
         headers: {
@@ -95,7 +55,6 @@ export function usePLCTags(client: ClientFormData | undefined) {
       }));
 
       setError("");
-
       return true;
     } catch (error) {
       setMachine((previous) => ({
@@ -111,7 +70,6 @@ export function usePLCTags(client: ClientFormData | undefined) {
       return false;
     }
   }
-
   async function readPLC() {
     try {
       const response = await fetch(`${API_URL}/api/read-plc`);
@@ -123,28 +81,22 @@ export function usePLCTags(client: ClientFormData | undefined) {
       }
 
       const data = result.data as PlcData;
-
-      const axisData = Array.isArray(data.axis) ? data.axis : [];
-
+      const axisData = Array.isArray(data.joints) ? data.joints : [];
       const sensorData = Array.isArray(data.sensors) ? data.sensors : [];
-
-      const controlData = Array.isArray(data.control) ? data.control : [];
-
-      const joints = mapJoints(axisData);
-
+      const controlData = Array.isArray(data.axisCtrl) ? data.axisCtrl : [];
+      console.log(data.joints);
       setMachine({
-        name: client?.name ?? "",
+        name: clientName,
         connected: true,
-        joints,
+        joints: axisData,
         sensors: sensorData,
-        control: controlData,
+        axisCtrl: controlData,
       });
 
       setError("");
     } catch (error) {
       setMachine((previous) => ({
         ...previous,
-        name: client?.name ?? "",
         connected: false,
       }));
 
@@ -194,7 +146,6 @@ export function usePLCTags(client: ClientFormData | undefined) {
       }
     };
   }, [client]);
-
   return {
     machine,
     error,

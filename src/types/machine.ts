@@ -1,9 +1,10 @@
-import type { Joint } from "./joint";
-
+import type { AxisControlST } from "./AxisControlST";
+import type { JointST } from "./JointST";
+import type { SensorsST } from "./SensorsST";
 export interface Machine {
   name: string;
   connected: boolean;
-  joints: Joint[];
-  sensors: unknown[];
-  control: unknown[];
+  joints: JointST[];
+  sensors: SensorsST[];
+  axisCtrl: AxisControlST[];
 }

@@ -9,32 +9,13 @@ app.use(cors());
 app.use(express.json());
 
 //strategy =>
+// to read
 // to initailaize only the server run on the port
 // from frontend after checking some condition will tell to backend start connecting the plc and send
 // client structure to backend which is need to connect to plc
 // backend returns connection situatio
 // if connection was successful frontend asks for data
-
-// this client is hard coded and should be came from
-// const client = new Client({
-//   targetAmsNetId: "10.1.176.164.1.1",
-//   targetAdsPort: 851,
-//   routerAddress: "192.168.0.11",
-//   routerTcpPort: 48898,
-//   localAmsNetId: "172.20.10.3.1.1",
-//   localAdsPort: 32750,
-//   rawClient: true,
-// });
-
-interface PlcConfig {
-  targetAmsNetId: string;
-  targetAdsPort: number;
-  routerAddress: string;
-  routerTcpPort: number;
-  localAmsNetId: string;
-  localAdsPort: number;
-  rawClient: boolean;
-}
+// to write
 
 let client = new Client({
   targetAmsNetId: "",
@@ -51,22 +32,6 @@ const boardsPath = "gHl.AdsStat";
 const boardsCtrl = "gHl.AdsCtrl";
 
 let plcConnected = false;
-
-// async function connectToPlc() {
-//   try {
-//     const connection = await client.connect();
-//     plcConnected = true;
-//     if (plcConnected) {
-//       console.log("Connected to PLC");
-//       console.log("Target AMS:", connection.targetAmsNetId);
-//       console.log("Local AMS:", connection.localAmsNetId);
-//       console.log("Local ADS Port:", connection.localAdsPort);
-//     }
-//   } catch (error) {
-//     plcConnected = false;
-//     console.error("PLC connection error:", error);
-//   }
-// }
 
 // Read PLC data
 app.get("/api/read-plc", async (_req, res) => {
@@ -87,9 +52,9 @@ app.get("/api/read-plc", async (_req, res) => {
     return res.json({
       success: true,
       data: {
-        axis: axisResult.value,
+        joints: axisResult.value,
         sensors: boardsResult.value,
-        control: boardsCtrlResult.value,
+        axisCtrl: boardsCtrlResult.value,
       },
     });
   } catch (error) {
@@ -105,6 +70,7 @@ app.get("/api/read-plc", async (_req, res) => {
   }
 });
 
+//Start connecting plc => pass Client data form frontend
 app.post("/api/StartConnectingPLC", async (req, res) => {
   try {
     const {
@@ -181,6 +147,43 @@ app.post("/api/StartConnectingPLC", async (req, res) => {
   }
 });
 
+//Write to plc
+app.post("/api/write-plc", async (req, res) => {
+  try {
+    if (!plcConnected) {
+      return res.status(503).json({
+        success: false,
+        error: "PLC is not connected",
+      });
+    }
+
+    const { path, value } = req.body;
+    console.dir(path);
+    console.dir(value);
+    if (!path) {
+      return res.status(400).json({
+        success: false,
+        error: "PLC variable path is required",
+      });
+    }
+
+    const result = await client.writeValue(path, value);
+
+    return res.json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    console.error("PLC write error:", error);
+
+    return res.status(500).json({
+      success: false,
+      error: error instanceof Error ? error.message : "PLC write failed",
+    });
+  }
+});
+
+// initial server and wait for frontend to commond
 app.listen(PORT, () => {
   console.log(`Backend server running on http://localhost:${PORT}`);
 });

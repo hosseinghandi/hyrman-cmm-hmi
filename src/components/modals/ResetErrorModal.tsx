@@ -1,18 +1,34 @@
-// this should be completed
+import { useState } from "react";
+import { useWritePLC } from "../../hooks/useWritePLC";
+
 interface ResetErrorModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onReset: () => void;
 }
 
-export function ResetErrorModal({
-  isOpen,
-  onClose,
-  onReset,
-}: ResetErrorModalProps) {
+export function ResetErrorModal({ isOpen, onClose }: ResetErrorModalProps) {
+  const { writePLC, PlcWriteError } = useWritePLC();
+  const [IsClicked, setClicked] = useState(false);
+
   if (!isOpen) {
     return null;
   }
+
+  const handleReset = async () => {
+    setClicked(true);
+    const success = await writePLC("gAuxiliary.gClearErrors", 1);
+
+    if (!success) {
+      console.log("not succed");
+      return;
+    }
+    setTimeout(async () => {
+      await writePLC("gAuxiliary.gClearErrors", false);
+    }, 1000);
+
+    onClose();
+    setClicked(false);
+  };
 
   return (
     <div
@@ -41,7 +57,6 @@ export function ResetErrorModal({
         "
         onMouseDown={(event) => event.stopPropagation()}
       >
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-[#DDE2E6] px-4 py-3">
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100">
@@ -72,7 +87,6 @@ export function ResetErrorModal({
           </button>
         </div>
 
-        {/* Content */}
         <div className="px-4 py-5">
           <p className="text-sm text-[#17202B]">
             Are you sure you want to reset the current machine error?
@@ -81,9 +95,12 @@ export function ResetErrorModal({
           <p className="mt-2 text-xs leading-5 text-gray-500">
             Make sure the machine is in a safe state before resetting the error.
           </p>
+
+          {PlcWriteError && (
+            <p className="mt-3 text-xs text-red-600">{PlcWriteError}</p>
+          )}
         </div>
 
-        {/* Footer */}
         <div className="flex justify-end gap-2 border-t border-[#DDE2E6] bg-[#FAFAFA] px-4 py-3">
           <button
             type="button"
@@ -106,7 +123,9 @@ export function ResetErrorModal({
 
           <button
             type="button"
-            onClick={onReset}
+            onClick={() => {
+              !IsClicked && handleReset();
+            }}
             className="
               rounded-md
               bg-[#182126]

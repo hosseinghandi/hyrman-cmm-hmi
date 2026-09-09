@@ -3,16 +3,17 @@ import { useEffect, useMemo, useState } from "react";
 import { Header } from "./components/layout/Header";
 import { JointGrid } from "./components/joints/JointGrid";
 import { RegisterClientModal } from "./components/modals/RegisterClientModal";
+import { ResetErrorModal } from "./components/modals/ResetErrorModal";
 
 import { usePLCTags } from "./hooks/usePLCTags";
 import { useClientsStorage } from "./hooks/useClientsStorage";
 
 function App() {
   const [registerClientOpen, setRegisterClientOpen] = useState(false);
+  const [resetErrorOpen, setResetErrorOpen] = useState(false);
 
   const { clients, selectedClientId, hasClient, loaded, saveClient } =
     useClientsStorage();
-  useClientsStorage();
 
   useEffect(() => {
     if (loaded && !hasClient) {
@@ -20,10 +21,8 @@ function App() {
     }
   }, [loaded, hasClient]);
 
-  const { machine, error } = usePLCTags(clients[0]);
-
+  const { machine, error } = usePLCTags(clients[0], selectedClientId);
   const sensorCount = machine.sensors.length;
-
   const actualJoints = useMemo(
     () => machine.joints.slice(0, sensorCount),
     [machine.joints, sensorCount],
@@ -36,7 +35,7 @@ function App() {
         selectedClientId={selectedClientId}
         connected={machine.connected}
         onRegisterClient={() => setRegisterClientOpen(true)}
-        onResetError={() => {}}
+        onResetError={() => setResetErrorOpen(true)}
       />
 
       <main className="p-4">
@@ -46,7 +45,13 @@ function App() {
           </div>
         )}
 
-        {!error && <JointGrid joints={actualJoints} />}
+        {!error && (
+          <JointGrid
+            joints={actualJoints}
+            sensors={machine.sensors}
+            axisControl={machine.axisCtrl}
+          />
+        )}
       </main>
 
       <RegisterClientModal
@@ -54,6 +59,11 @@ function App() {
         onClose={() => setRegisterClientOpen(false)}
         onSave={saveClient}
         initialClient={hasClient ? clients[0] : undefined}
+      />
+
+      <ResetErrorModal
+        isOpen={resetErrorOpen}
+        onClose={() => setResetErrorOpen(false)}
       />
     </div>
   );

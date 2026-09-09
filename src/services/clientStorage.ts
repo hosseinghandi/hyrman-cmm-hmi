@@ -1,4 +1,4 @@
-import type { ClientFormData } from "../components/modals/RegisterClientModal";
+import type { ClientFormData } from "../types/form";
 
 const CLIENTS_STORAGE_KEY = "machine-control-clients";
 const ACTIVE_CLIENT_STORAGE_KEY = "machine-control-active-client";

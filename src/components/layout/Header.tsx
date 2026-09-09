@@ -1,11 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 
 import {
   RobotIcon,
   WarningIcon,
   SettingsIcon,
   UserIcon,
-  ConnectionIcon,
 } from "../../utilits/getIcon";
 
 import { ClientSelector } from "./ClientSelector";
@@ -62,7 +61,7 @@ export function Header({
   onRegisterClient,
   onResetError,
 }: HeaderProps) {
-  const [showConnectionCheck, setShowConnectionCheck] = useState(false);
+  // const [showConnectionCheck, setShowConnectionCheck] = useState(false);
 
   return (
     <>
@@ -121,11 +120,11 @@ export function Header({
 
             {/* CHECK CONNECTION */}
 
-            <ActionButton
+            {/* <ActionButton
               icon={<ConnectionIcon />}
               label="CHECK CONNECTION"
               onClick={() => setShowConnectionCheck(true)}
-            />
+            /> */}
 
             {/* SETTINGS */}
 
