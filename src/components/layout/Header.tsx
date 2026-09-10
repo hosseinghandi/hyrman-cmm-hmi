@@ -1,11 +1,6 @@
 import { type ReactNode } from "react";
 
-import {
-  RobotIcon,
-  WarningIcon,
-  SettingsIcon,
-  UserIcon,
-} from "../../utilits/getIcon";
+import { RobotIcon, WarningIcon, UserIcon } from "../../utilits/getIcon";
 
 import { ClientSelector } from "./ClientSelector";
 // import { ConnectionChecklist } from "../connection/ConnectionChecklist";
@@ -73,21 +68,13 @@ export function Header({
 
           <div className="flex shrink-0 items-center gap-4">
             <RobotIcon />
-
             <span className="text-xl font-medium tracking-tight text-[#17202B]">
               Machine Control
             </span>
           </div>
-
-          <div className="mx-8 h-7 w-px bg-[#D3D9DE]" />
-
-          {/* ====================================================
-              MAIN ACTIONS
-          ==================================================== */}
-
+          <div className="mx-8 h-7 w-px bg-gray-400" />
           <div className="flex items-center gap-2">
             {/* REGISTER CLIENT */}
-
             <ActionButton
               icon={<UserIcon />}
               label="REGISTER CLIENT"
@@ -103,7 +90,7 @@ export function Header({
             />
           </div>
 
-          <div className="mx-8 h-7 w-px bg-[#D3D9DE]" />
+          <div className="mx-8 h-7 w-px bg-gray-400" />
 
           {/* ====================================================
               RIGHT SIDE
@@ -127,20 +114,6 @@ export function Header({
             /> */}
 
             {/* SETTINGS */}
-
-            <button
-              type="button"
-              className="
-                flex h-10 w-10 items-center justify-center
-                rounded-md border border-transparent
-                text-[#17202B] transition-colors
-                hover:bg-gray-200
-              "
-              aria-label="Settings"
-              title="Settings"
-            >
-              <SettingsIcon />
-            </button>
           </div>
         </div>
       </header>

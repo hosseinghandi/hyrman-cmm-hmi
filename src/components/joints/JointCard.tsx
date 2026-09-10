@@ -1,7 +1,7 @@
 import type { AxisControlST } from "../../types/AxisControlST";
 import type { JointST } from "../../types/JointST";
 import type { SensorsST } from "../../types/SensorsST";
-// import type { joint } from "../../types/joint";
+import { SettingsIcon } from "../../utilits/getIcon";
 
 import { MotorCard } from "./MotorCard";
 import { VirtualMotor } from "./VirtualMotor";
@@ -16,10 +16,14 @@ interface JointCardProps {
 export function JointCard({
   jointID,
   joint,
-  sensors,
+  // sensors,
   control,
 }: JointCardProps) {
   const jointNumber = jointID + 1;
+  const hasError =
+    joint.axis1.bErrorActive ||
+    joint.axis2.bErrorActive ||
+    joint.virtual.bErrorActive;
 
   return (
     <article
@@ -32,60 +36,21 @@ export function JointCard({
       "
     >
       {/* Joint header */}
-      <div
-        className="
-          flex
-          h-12
-          items-center
-          border-b
-          border-gray-400
-          px-3
-        "
-      >
-        <div
-          className="
-            rounded
-            border
-            border-gray-400
-            px-2
-            py-1
-          "
-        >
-          <span
-            className="
-              text-sm
-              font-semibold
-              uppercase
-              tracking-wide
-              text-gray-900
-            "
-          >
+      <div className="flex h-12 w-full flex-row items-center justify-between border-b border-gray-400 px-3">
+        <div className="rounded border border-gray-400 px-2 py-1">
+          <span className="text-sm font-semibold uppercase tracking-wide text-gray-900">
             Joint {jointNumber}
           </span>
         </div>
 
-        <div className="ml-auto flex items-center gap-2">
-          {/* <span
-            className={`
-              h-2
-              w-2
-              rounded-full
-              ${control.bEnableMotor1 ? "animate-pulse bg-emerald-500" : "bg-red-500"}
-            `}
-          />
-
-          <span
-            className={`
-              text-[11px]
-              font-semibold
-              uppercase
-              tracking-wide
-              ${joint.enabled ? "text-emerald-700" : "text-red-700"}
-            `}
-          >
-            {joint ? "Online" : "Offline"}
-          </span> */}
-        </div>
+        <button
+          type="button"
+          className="flex h-10 w-10 items-center justify-center rounded-md border border-transparent text-[#17202B] transition-colors hover:bg-gray-200"
+          aria-label="Settings"
+          title="Settings"
+        >
+          <SettingsIcon />
+        </button>
       </div>
 
       {/* Motors */}
@@ -109,13 +74,10 @@ export function JointCard({
         />
         <VirtualMotor virtualMotor={joint.virtual} />
       </div>
-      {/* 
-      
-
+      {/* there should be added what is needed to handel as error and info  */}
       <div className="border-t border-gray-400">
-        {joint || joint.error ? (
+        {hasError ? (
           <div className="space-y-1 px-3 py-2">
-           
             <div className="flex items-center gap-2">
               <span
                 className="
@@ -130,11 +92,10 @@ export function JointCard({
               </span>
 
               <span className="text-xs text-gray-700">
-                {joint.info || "No active information"}
+                {hasError ?? "No active information"}
               </span>
             </div>
 
-            
             <div className="flex items-center gap-2">
               <span
                 className="
@@ -151,10 +112,10 @@ export function JointCard({
               <span
                 className={`
                 text-xs
-                ${joint.error ? "font-medium text-red-600" : "text-gray-400"}
+                ${hasError ? "font-medium text-red-600" : "text-gray-400"}
               `}
               >
-                {joint.error || "No active errors"}
+                {hasError || "No active errors"}
               </span>
             </div>
           </div>
@@ -168,10 +129,10 @@ export function JointCard({
                 text-gray-500
               "
           >
-            Nothing
+            PLACE HOLDR
           </span>
         )}
-      </div> */}
+      </div>
     </article>
   );
 }

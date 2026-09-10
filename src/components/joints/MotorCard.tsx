@@ -86,7 +86,7 @@ export function MotorCard({ motorNumber, enableMotor, joint }: MotorCardProps) {
         <div className="text-[10px] text-gray-500">POSITION</div>
 
         <div className="text-base font-semibold text-gray-900">
-          {motor.rActualPosition.toFixed(1)}°
+          {motor.rActualPosition.toFixed(4)}°
         </div>
       </div>
 
@@ -96,7 +96,7 @@ export function MotorCard({ motorNumber, enableMotor, joint }: MotorCardProps) {
           <div className="text-[10px] text-gray-500">SPEED</div>
 
           <div className="text-xs font-medium text-gray-900">
-            {motor.rActualVelocity.toFixed(1)}
+            {motor.rActualVelocity.toFixed(4)} °/s
           </div>
         </div>
 
@@ -104,7 +104,7 @@ export function MotorCard({ motorNumber, enableMotor, joint }: MotorCardProps) {
           <div className="text-[10px] text-gray-500">CURRENT</div>
 
           <div className="text-xs font-medium text-gray-900">
-            {motor.rDCBus.toFixed(3)} A
+            {motor.rIq.toFixed(2)} A
           </div>
         </div>
       </div>

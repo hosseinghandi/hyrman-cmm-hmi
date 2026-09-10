@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-
 import { Header } from "./components/layout/Header";
 import { JointGrid } from "./components/joints/JointGrid";
 import { RegisterClientModal } from "./components/modals/RegisterClientModal";
 import { ResetErrorModal } from "./components/modals/ResetErrorModal";
-
 import { usePLCTags } from "./hooks/usePLCTags";
 import { useClientsStorage } from "./hooks/useClientsStorage";
 
@@ -38,7 +36,7 @@ function App() {
         onResetError={() => setResetErrorOpen(true)}
       />
 
-      <main className="p-4">
+      <main className="p-4  mt-2">
         {error && (
           <div className="mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-600">
             {error}
