@@ -14,9 +14,12 @@ export function usePLCTags(
   const [machine, setMachine] = useState<Machine>({
     name: clientName,
     connected: false,
-    joints: [],
-    sensors: [],
-    axisCtrl: [],
+    plcData: {
+      joints: [],
+      sensors: [],
+      axisControl: [],
+      info: null,
+    },
   });
 
   const [error, setError] = useState("");
@@ -25,10 +28,8 @@ export function usePLCTags(
   |--------------------------------------------------------------------------
   | CONNECT TO PLC
   |--------------------------------------------------------------------------
-  |
-  | React asks the backend to connect to the PLC.
-  |
   */
+
   async function connectToPLC() {
     if (!client) {
       return false;
@@ -59,14 +60,6 @@ export function usePLCTags(
         throw new Error(result.error || "PLC connection failed");
       }
 
-      setMachine((previous) => ({
-        ...previous,
-        name: client.name,
-        connected: true,
-      }));
-
-      setError("");
-
       return true;
     } catch (error) {
       setMachine((previous) => ({
@@ -85,24 +78,70 @@ export function usePLCTags(
 
   /*
   |--------------------------------------------------------------------------
-  | CONNECT TO BACKEND WEBSOCKET
+  | READ PLC ONCE
   |--------------------------------------------------------------------------
   |
-  | After the PLC connection succeeds, React opens ONE WebSocket.
-  |
-  | The backend will push data to us.
+  | This happens only once after connecting to the PLC.
   |
   */
-  useEffect(() => {
-    if (!client) {
+
+  async function readPLCOnce() {
+    try {
+      const response = await fetch(`${API_URL}/api/read-plc`);
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "PLC read failed");
+      }
+
+      const data = result.data as PlcData;
+
+      console.log("Initial PLC data:", data);
+
       setMachine((previous) => ({
         ...previous,
+        name: client?.name ?? clientName,
+        connected: true,
+
+        plcData: {
+          joints: Array.isArray(data.joints) ? data.joints : [],
+          sensors: Array.isArray(data.sensors) ? data.sensors : [],
+          axisControl: Array.isArray(data.axisControl) ? data.axisControl : [],
+          info: data.info,
+        },
+      }));
+
+      setError("");
+
+      return true;
+    } catch (error) {
+      console.error("Initial PLC read error:", error);
+
+      setError(error instanceof Error ? error.message : "PLC read failed");
+
+      return false;
+    }
+  }
+
+  /*
+  |--------------------------------------------------------------------------
+  | CONNECT + INITIAL READ + WEBSOCKET
+  |--------------------------------------------------------------------------
+  */
+
+  useEffect(() => {
+    if (!client) {
+      setMachine({
         name: "",
         connected: false,
-        joints: [],
-        sensors: [],
-        axisCtrl: [],
-      }));
+        plcData: {
+          joints: [],
+          sensors: [],
+          axisControl: [],
+          info: null,
+        },
+      });
 
       setError("");
 
@@ -114,8 +153,11 @@ export function usePLCTags(
 
     async function start() {
       /*
-      | First connect backend -> PLC.
+      |--------------------------------------------------------------------------
+      | 1. CONNECT TO PLC
+      |--------------------------------------------------------------------------
       */
+
       const connected = await connectToPLC();
 
       if (!connected || cancelled) {
@@ -124,36 +166,44 @@ export function usePLCTags(
 
       /*
       |--------------------------------------------------------------------------
-      | OPEN WEBSOCKET
+      | 2. READ PLC ONCE
       |--------------------------------------------------------------------------
+      */
+
+      const readSuccess = await readPLCOnce();
+
+      if (!readSuccess || cancelled) {
+        return;
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | 3. OPEN WEBSOCKET
+      |--------------------------------------------------------------------------
+      |
+      | After the initial read we do NOT poll/read PLC anymore.
+      |
+      | We only listen for ADS subscription changes.
+      |
       */
 
       socket = new WebSocket(WS_URL);
 
-      /*
-      | WebSocket connection established.
-      */
       socket.onopen = () => {
         console.log("WebSocket connected");
       };
 
       /*
       |--------------------------------------------------------------------------
-      | RECEIVE PLC CHANGES
+      | 4. LISTEN FOR CHANGES
       |--------------------------------------------------------------------------
-      |
-      | The backend sends one of:
-      |
-      | plc-joints
-      | plc-sensors
-      | plc-control
-      |
-      | We update only the part of Machine that changed.
-      |
       */
+
       socket.onmessage = (event) => {
         try {
           const message = JSON.parse(event.data);
+
+          console.log("WebSocket message:", message);
 
           /*
           |--------------------------------------------------------------------------
@@ -162,12 +212,13 @@ export function usePLCTags(
           */
 
           if (message.type === "plc-joints") {
-            const joints = message.data as PlcData["joints"];
-
             setMachine((previous) => ({
               ...previous,
-              joints: Array.isArray(joints) ? joints : [],
               connected: true,
+              plcData: {
+                ...previous.plcData,
+                joints: Array.isArray(message.data) ? message.data : [],
+              },
             }));
 
             return;
@@ -180,12 +231,13 @@ export function usePLCTags(
           */
 
           if (message.type === "plc-sensors") {
-            const sensors = message.data as PlcData["sensors"];
-
             setMachine((previous) => ({
               ...previous,
-              sensors: Array.isArray(sensors) ? sensors : [],
               connected: true,
+              plcData: {
+                ...previous.plcData,
+                sensors: Array.isArray(message.data) ? message.data : [],
+              },
             }));
 
             return;
@@ -198,12 +250,32 @@ export function usePLCTags(
           */
 
           if (message.type === "plc-control") {
-            const axisCtrl = message.data as PlcData["axisCtrl"];
-
             setMachine((previous) => ({
               ...previous,
-              axisCtrl: Array.isArray(axisCtrl) ? axisCtrl : [],
               connected: true,
+              plcData: {
+                ...previous.plcData,
+                axisControl: Array.isArray(message.data) ? message.data : [],
+              },
+            }));
+
+            return;
+          }
+
+          /*
+          |--------------------------------------------------------------------------
+          | INFO CHANGED
+          |--------------------------------------------------------------------------
+          */
+
+          if (message.type === "plc-info") {
+            setMachine((previous) => ({
+              ...previous,
+              connected: true,
+              plcData: {
+                ...previous.plcData,
+                info: message.data,
+              },
             }));
 
             return;
@@ -217,6 +289,8 @@ export function usePLCTags(
 
           if (message.type === "plc-error") {
             setError(message.data || "PLC error");
+
+            return;
           }
         } catch (error) {
           console.error("WebSocket message error:", error);
@@ -232,10 +306,12 @@ export function usePLCTags(
       socket.onclose = () => {
         console.log("WebSocket disconnected");
 
-        setMachine((previous) => ({
-          ...previous,
-          connected: false,
-        }));
+        if (!cancelled) {
+          setMachine((previous) => ({
+            ...previous,
+            connected: false,
+          }));
+        }
       };
 
       /*
@@ -257,11 +333,8 @@ export function usePLCTags(
     |--------------------------------------------------------------------------
     | CLEANUP
     |--------------------------------------------------------------------------
-    |
-    | When the client changes or App is unmounted,
-    | close the WebSocket.
-    |
     */
+
     return () => {
       cancelled = true;
 

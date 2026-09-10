@@ -65,7 +65,7 @@ let client = new Client({
 const axisPath = "gDevices.gJoints";
 const boardsPath = "gHl.AdsStat";
 const boardsCtrlPath = "gHl.AdsCtrl";
-
+const infoPath = "gHl.AdsDiagOut";
 /*
 |--------------------------------------------------------------------------
 | CONNECTION STATE
@@ -86,6 +86,7 @@ let plcConnected = false;
 let axisSubscription: any;
 let boardsSubscription: any;
 let boardsCtrlSubscription: any;
+let infoSubscription: any;
 const subCycleTime: number = 1000;
 /*
 |--------------------------------------------------------------------------
@@ -139,6 +140,15 @@ async function clearSubscriptions() {
   } catch (error) {
     console.error("Boards control unsubscribe error:", error);
   }
+
+  try {
+    if (infoSubscription) {
+      await client.unsubscribe(infoSubscription);
+      infoSubscription = undefined;
+    }
+  } catch (error) {
+    console.error("info unsubscribe error:", error);
+  }
 }
 
 async function subscribeToPLCData() {
@@ -151,7 +161,7 @@ async function subscribeToPLCData() {
     target: axisPath,
     callback: (data) => {
       console.log("PLC joints changed");
-      sendToFrontend("plc-updated", data.value);
+      sendToFrontend("plc-joints", data.value);
     },
     cycleTime: subCycleTime,
   });
@@ -164,7 +174,7 @@ async function subscribeToPLCData() {
     target: boardsPath,
     callback: (data) => {
       console.log("PLC sensors changed");
-      sendToFrontend("plc-updated", data.value);
+      sendToFrontend("plc-sensors", data.value);
     },
     cycleTime: subCycleTime,
   });
@@ -176,7 +186,15 @@ async function subscribeToPLCData() {
   boardsCtrlSubscription = await client.subscribe({
     target: boardsCtrlPath,
     callback: (data) => {
-      sendToFrontend("plc-updated", data.value);
+      sendToFrontend("plc-control", data.value);
+    },
+    cycleTime: subCycleTime,
+  });
+
+  infoSubscription = await client.subscribe({
+    target: infoPath,
+    callback: (data) => {
+      sendToFrontend("plc-info", data.value);
     },
     cycleTime: subCycleTime,
   });
@@ -364,48 +382,41 @@ app.post("/api/write-plc", async (req, res) => {
   }
 });
 
-/*
-|--------------------------------------------------------------------------
-| OPTIONAL HTTP READ
-|--------------------------------------------------------------------------
-|
-| You don't need this for normal operation anymore.
-|
-| It can still be useful for debugging/testing.
-|
-*/
-// app.get("/api/read-plc", async (_req, res) => {
-//   if (!plcConnected) {
-//     return res.status(503).json({
-//       success: false,
-//       error: "PLC not connected",
-//     });
-//   }
+app.get("/api/read-plc", async (_req, res) => {
+  if (!plcConnected) {
+    return res.status(503).json({
+      success: false,
+      error: "PLC not connected",
+    });
+  }
 
-//   try {
-//     const [axisResult, boardsResult, boardsCtrlResult] = await Promise.all([
-//       client.readValue(axisPath),
-//       client.readValue(boardsPath),
-//       client.readValue(boardsCtrlPath),
-//     ]);
+  try {
+    const [axisResult, boardsResult, boardsCtrlResult, infoResult] =
+      await Promise.all([
+        client.readValue(axisPath),
+        client.readValue(boardsPath),
+        client.readValue(boardsCtrlPath),
+        client.readValue(infoPath),
+      ]);
 
-//     return res.json({
-//       success: true,
-//       data: {
-//         joints: axisResult.value,
-//         sensors: boardsResult.value,
-//         axisCtrl: boardsCtrlResult.value,
-//       },
-//     });
-//   } catch (error) {
-//     console.error("ADS read error:", error);
+    return res.json({
+      success: true,
+      data: {
+        joints: axisResult.value,
+        sensors: boardsResult.value,
+        axisCtrl: boardsCtrlResult.value,
+        info: infoResult.value,
+      },
+    });
+  } catch (error) {
+    console.error("ADS read error:", error);
 
-//     return res.status(500).json({
-//       success: false,
-//       error: error instanceof Error ? error.message : "Unknown ADS error",
-//     });
-//   }
-// });
+    return res.status(500).json({
+      success: false,
+      error: error instanceof Error ? error.message : "Unknown ADS error",
+    });
+  }
+});
 
 /*
 |--------------------------------------------------------------------------

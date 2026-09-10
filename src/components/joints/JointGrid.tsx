@@ -1,24 +1,30 @@
-import type { AxisControlST } from "../../types/AxisControlST";
 import type { JointST } from "../../types/JointST";
-import type { SensorsST } from "../../types/SensorsST";
+import type { PlcData } from "../../types/PLCData";
 import { JointCard } from "./JointCard";
+import { useMemo } from "react";
 
 interface JointGridProps {
-  joints: JointST[];
-  sensors: SensorsST[];
-  axisControl: AxisControlST[];
+  PLCData: PlcData;
 }
 
-export function JointGrid({ joints, sensors, axisControl }: JointGridProps) {
+export function JointGrid({ PLCData }: JointGridProps) {
+  const sensorCount = PLCData.sensors.length;
+  const actualJoints: JointST[] = useMemo(
+    () => PLCData.joints.slice(0, sensorCount),
+    [PLCData.joints, sensorCount],
+  );
+  console.log(PLCData.info);
   return (
     <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-      {joints.map((joint, index) => (
+      {actualJoints.map((joint: JointST, index: number) => (
         <JointCard
           key={`joint-"jointData-"${index}`}
           jointID={index}
           joint={joint}
-          sensors={sensors[index]}
-          control={axisControl[index]}
+          sensors={PLCData.sensors[index]}
+          control={PLCData.axisControl[index]}
+          sJointDiag={PLCData?.info?.sJointDiag[index] ?? ""}
+          sJointErrorAct={PLCData?.info?.sJointErrorAct[index] ?? false}
         />
       ))}
     </div>

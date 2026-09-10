@@ -168,6 +168,95 @@ function ConnectionIcon() {
     </svg>
   );
 }
+interface PowerIconProps {
+  on?: boolean;
+}
+
+function PowerIcon({ on = false }: PowerIconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className="h-3 w-3"
+      aria-hidden="true"
+    >
+      <path
+        d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"
+        fill={on ? "#FACC15" : "#9CA3AF"}
+      />
+    </svg>
+  );
+}
+interface CheckIconProps {
+  checked: boolean;
+}
+
+function CheckIcon({ checked }: CheckIconProps) {
+  if (checked) {
+    return (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="h-5 w-5"
+        aria-hidden="true"
+      >
+        <rect width="18" height="18" x="3" y="3" rx="2" />
+        <path d="m8 12 3 3 5-6" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-5 w-5"
+      aria-hidden="true"
+    >
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+    </svg>
+  );
+}
+
+function VirtualIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="
+                h-6
+                w-6
+                bg-slate-200
+                text-slate-400
+              "
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {/* Cube */}
+      <path d="M12 3 20 7.5v9L12 21l-8-4.5v-9L12 3Z" />
+      <path d="M12 12 20 7.5" />
+      <path d="M12 12 4 7.5" />
+      <path d="M12 12v9" />
+    </svg>
+  );
+}
 
 export {
   RobotIcon,
@@ -177,4 +266,7 @@ export {
   SettingsIcon,
   ServoMotorIcon,
   ConnectionIcon,
+  PowerIcon,
+  CheckIcon,
+  VirtualIcon,
 };

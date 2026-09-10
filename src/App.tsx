@@ -20,12 +20,13 @@ function App() {
   }, [loaded, hasClient]);
 
   const { machine, error } = usePLCTags(clients[0], selectedClientId);
-  const sensorCount = machine.sensors.length;
-  const actualJoints = useMemo(
-    () => machine.joints.slice(0, sensorCount),
-    [machine.joints, sensorCount],
-  );
 
+  const dataIsAvailable =
+    machine.plcData.joints.length > 0 &&
+    machine.plcData.axisControl.length > 0 &&
+    machine.plcData.sensors.length > 0 &&
+    machine.plcData.info !== null;
+  console.log(dataIsAvailable);
   return (
     <div className="mt-0 min-h-screen bg-[#1e1e1e] px-10 pt-4">
       <Header
@@ -42,13 +43,10 @@ function App() {
             {error}
           </div>
         )}
-
-        {!error && (
-          <JointGrid
-            joints={actualJoints}
-            sensors={machine.sensors}
-            axisControl={machine.axisCtrl}
-          />
+        {!error && dataIsAvailable ? (
+          <JointGrid PLCData={machine.plcData} />
+        ) : (
+          <h1>Loading....</h1>
         )}
       </main>
 

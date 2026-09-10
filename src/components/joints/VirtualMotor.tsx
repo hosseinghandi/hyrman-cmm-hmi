@@ -1,74 +1,137 @@
-import type { Motor } from "../../types/motor";
 import type { JointST } from "../../types/JointST";
-import { ServoMotorIcon } from "../../utilits/getIcon";
-import { useState } from "react";
+import { PowerIcon, VirtualIcon } from "../../utilits/getIcon";
+
 interface VirtualMotorProps {
   virtualMotor: JointST["virtual"];
 }
 
 export function VirtualMotor({ virtualMotor }: VirtualMotorProps) {
-  const [enabled, setEnabled] = useState(virtualMotor.bPowerOnDone);
-  const handleToggleMotor = () => {
-    setEnabled((current) => !current);
-  };
+  const isActive = virtualMotor.bPowerOnDone;
+
   return (
-    <div className="border-gray-400 p-3">
+    <div
+      className="
+        rounded-xl
+        border border-gray-300
+        bg-white
+        p-4
+        transition-all
+        duration-150
+        hover:border-gray-700
+        hover:shadow-sm
+      "
+    >
       {/* Header */}
-      <div className="mb-3 flex items-center justify-between">
-        <span className="text-[14px] font-semibold uppercase tracking-wider ">
-          Virtual Motor
-        </span>
-        <button
-          type="button"
-          onClick={handleToggleMotor}
-          className="
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          {/* Virtual Motor Icon */}
+          <div
+            className="
+              relative
               flex
-              h-9
-              w-9
+              h-12
+              w-12
+              shrink-0
               items-center
               justify-center
-              rounded-md
-              transition-all
-              duration-150
-              hover:scale-105
-              cursor-pointer
-            "
-        >
-          <ServoMotorIcon
-            online={enabled}
-            className="
-              transition-transform
-              duration-150
-              group-hover:scale-110
-            "
-          />
-        </button>
+              rounded-full
+              border-gray-200
+              bg-slate-200
+              "
+          >
+            {/* Virtual axis / cube icon */}
+            <VirtualIcon />
+          </div>
+
+          {/* Name */}
+          <div>
+            <div
+              className="
+                text-sm
+                font-bold
+                uppercase
+                tracking-wide
+                text-slate-800
+              "
+            >
+              Motor
+            </div>
+
+            <div
+              className={`
+                mt-0.5
+                text-[10px]
+                font-bold
+                uppercase
+                tracking-[0.12em]
+                ${isActive ? "text-sky-600" : "text-slate-400"}
+              `}
+            >
+              Virtual
+            </div>
+            {/* Actual power status */}
+            <div className="flex items-center">
+              <PowerIcon on={virtualMotor.bPowerOnDone} />
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Position */}
-      <div className="mb-3">
-        <div className="text-[10px] text-gray-500">POSITION</div>
+      <div className="mt-5">
+        <div
+          className="
+            text-[10px]
+            font-semibold
+            uppercase
+            tracking-[0.1em]
+            text-gray-700
+          "
+        >
+          Position
+        </div>
 
-        <div className="text-base font-semibold text-gray-900">
+        <div
+          className="
+            mt-1
+            text-lg
+            font-semibold
+            tabular-nums
+            text-gray-800
+          "
+        >
           {virtualMotor.rActualPosition.toFixed(1)}°
         </div>
       </div>
 
-      {/* Metrics */}
+      {/* Divider */}
+      <div className="my-4 border-t border-gray-100" />
+
+      {/* Speed + Current */}
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <div className="text-[10px] text-gray-500">SPEED</div>
-
-          <div className="text-xs font-medium text-gray-900">
-            {virtualMotor.rActualVelocity.toFixed(1)}
+          <div
+            className="
+              text-[10px]
+              font-semibold
+              uppercase
+              tracking-[0.1em]
+              text-gray-700
+            "
+          >
+            Speed
           </div>
-        </div>
 
-        <div>
-          <div className="text-[10px] text-gray-500">CURRENT</div>
-
-          <div className="text-xs font-medium text-gray-900">
-            {virtualMotor.rDCBus.toFixed(3)} A
+          <div
+            className="
+              mt-1
+              text-xs
+              font-semibold
+              tabular-nums
+              text-gray-700
+            "
+          >
+            {virtualMotor.rActualVelocity.toFixed(1)}
           </div>
         </div>
       </div>
