@@ -33,6 +33,7 @@ const httpServer = createServer(app);
 */
 const wss = new WebSocketServer({
   server: httpServer,
+  path: "/ws",
 });
 
 /*
@@ -424,8 +425,7 @@ app.get("/api/read-plc", async (_req, res) => {
 |--------------------------------------------------------------------------
 */
 
-httpServer.listen(PORT, () => {
-  console.log(`Backend server running on http://localhost:${PORT}`);
-
-  console.log(`WebSocket server running on ws://localhost:${PORT}`);
+httpServer.listen(PORT, "0.0.0.0", () => {
+  console.log(`Backend server running on port ${PORT}`);
+  console.log(`WebSocket server running on port ${PORT}`);
 });

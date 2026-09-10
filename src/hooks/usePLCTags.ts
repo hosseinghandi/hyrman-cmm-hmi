@@ -4,8 +4,10 @@ import type { Machine } from "../types/machine";
 import type { ClientFormData } from "../types/form";
 import type { PlcData } from "../types/PLCData";
 
-const API_URL = "http://localhost:3001";
-const WS_URL = "ws://localhost:3001";
+const WS_URL =
+  window.location.protocol === "https:"
+    ? `wss://${window.location.host}/ws`
+    : `ws://${window.location.host}/ws`;
 
 export function usePLCTags(
   client: ClientFormData | undefined,
@@ -46,7 +48,7 @@ export function usePLCTags(
         rawClient: false,
       };
 
-      const response = await fetch(`${API_URL}/api/StartConnectingPLC`, {
+      const response = await fetch(`/api/StartConnectingPLC`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -87,7 +89,7 @@ export function usePLCTags(
 
   async function readPLCOnce() {
     try {
-      const response = await fetch(`${API_URL}/api/read-plc`);
+      const response = await fetch(`/api/read-plc`);
 
       const result = await response.json();
 
