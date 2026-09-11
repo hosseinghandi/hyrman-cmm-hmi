@@ -9,6 +9,78 @@ const WS_URL =
     ? `wss://${window.location.host}/ws`
     : `ws://${window.location.host}/ws`;
 
+/*
+|--------------------------------------------------------------------------
+| ERROR TYPES
+|--------------------------------------------------------------------------
+*/
+
+type ErrorType = "server" | "plc" | "read" | "websocket" | "unknown";
+
+type PLCError = {
+  type: ErrorType;
+  title: string;
+  message: string;
+};
+
+/*
+|--------------------------------------------------------------------------
+| CREATE FRIENDLY ERROR
+|--------------------------------------------------------------------------
+*/
+
+function createError(type: ErrorType, message?: string): PLCError {
+  switch (type) {
+    case "server":
+      return {
+        type,
+        title: "HMI Server Offline",
+        message:
+          "The HMI server cannot be reached. Make sure the server is running.",
+      };
+
+    case "plc":
+      return {
+        type,
+        title: "PLC Connection Failed",
+        message:
+          message ||
+          "The HMI server is running, but the PLC could not be connected. Check the PLC connection and network settings.",
+      };
+
+    case "read":
+      return {
+        type,
+        title: "PLC Data Read Failed",
+        message:
+          message ||
+          "The PLC is connected, but the HMI could not read the required data.",
+      };
+
+    case "websocket":
+      return {
+        type,
+        title: "Communication Lost",
+        message: "The connection between the HMI and server was lost.",
+      };
+
+    default:
+      return {
+        type: "unknown",
+        title: "Connection Error",
+        message:
+          message ||
+          "An unexpected error occurred while communicating with the machine.",
+      };
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
+| HOOK
+|--------------------------------------------------------------------------
+*/
+
 export function usePLCTags(
   client: ClientFormData | undefined,
   clientName: string,
@@ -24,7 +96,7 @@ export function usePLCTags(
     },
   });
 
-  const [error, setError] = useState("");
+  const [error, setError] = useState<PLCError | null>(null);
 
   /*
   |--------------------------------------------------------------------------
@@ -48,31 +120,96 @@ export function usePLCTags(
         rawClient: false,
       };
 
-      const response = await fetch(`/api/StartConnectingPLC`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(plcConfig),
-      });
+      let response: Response;
 
-      const result = await response.json();
+      /*
+      |--------------------------------------------------------------------------
+      | CONTACT HMI SERVER
+      |--------------------------------------------------------------------------
+      */
+
+      try {
+        response = await fetch("/api/StartConnectingPLC", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(plcConfig),
+        });
+      } catch (error) {
+        console.error("HMI server connection error:", error);
+
+        throw createError("server");
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | READ RESPONSE SAFELY
+      |--------------------------------------------------------------------------
+      |
+      | Do not use response.json() directly.
+      |
+      | If the server is offline or returns an empty response,
+      | response.json() can produce:
+      |
+      | "Unexpected end of JSON input"
+      |
+      */
+
+      const text = await response.text();
+
+      if (!text.trim()) {
+        throw createError("server");
+      }
+
+      let result: any;
+
+      try {
+        result = JSON.parse(text);
+      } catch (error) {
+        console.error("Invalid server response:", text);
+
+        throw createError(
+          "server",
+          "The HMI server returned an invalid response.",
+        );
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | PLC CONNECTION FAILED
+      |--------------------------------------------------------------------------
+      */
 
       if (!response.ok || !result.success) {
-        throw new Error(result.error || "PLC connection failed");
+        throw createError(
+          "plc",
+          result.error || "The PLC connection could not be established.",
+        );
       }
+
+      console.log("PLC connection successful");
 
       return true;
     } catch (error) {
+      console.error("PLC connection error:", error);
+
       setMachine((previous) => ({
         ...previous,
         name: client.name,
         connected: false,
       }));
 
-      setError(
-        error instanceof Error ? error.message : "PLC connection failed",
-      );
+      if (error && typeof error === "object" && "type" in error) {
+        setError(error as PLCError);
+      } else {
+        setError(
+          createError(
+            "plc",
+            error instanceof Error ? error.message : "PLC connection failed.",
+          ),
+        );
+      }
 
       return false;
     }
@@ -89,17 +226,69 @@ export function usePLCTags(
 
   async function readPLCOnce() {
     try {
-      const response = await fetch(`/api/read-plc`);
+      let response: Response;
 
-      const result = await response.json();
+      /*
+      |--------------------------------------------------------------------------
+      | CONTACT HMI SERVER
+      |--------------------------------------------------------------------------
+      */
+
+      try {
+        response = await fetch("/api/read-plc");
+      } catch (error) {
+        console.error("HMI server read error:", error);
+
+        throw createError("server");
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | READ RESPONSE SAFELY
+      |--------------------------------------------------------------------------
+      */
+
+      const text = await response.text();
+
+      if (!text.trim()) {
+        throw createError("server");
+      }
+
+      let result: any;
+
+      try {
+        result = JSON.parse(text);
+      } catch (error) {
+        console.error("Invalid PLC read response:", text);
+
+        throw createError(
+          "server",
+          "The HMI server returned an invalid response.",
+        );
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | PLC READ FAILED
+      |--------------------------------------------------------------------------
+      */
 
       if (!response.ok || !result.success) {
-        throw new Error(result.error || "PLC read failed");
+        throw createError(
+          "read",
+          result.error || "The PLC data could not be read.",
+        );
       }
 
       const data = result.data as PlcData;
 
       console.log("Initial PLC data:", data);
+
+      /*
+      |--------------------------------------------------------------------------
+      | UPDATE MACHINE
+      |--------------------------------------------------------------------------
+      */
 
       setMachine((previous) => ({
         ...previous,
@@ -108,19 +297,36 @@ export function usePLCTags(
 
         plcData: {
           joints: Array.isArray(data.joints) ? data.joints : [],
+
           sensors: Array.isArray(data.sensors) ? data.sensors : [],
+
           axisControl: Array.isArray(data.axisControl) ? data.axisControl : [],
+
           info: data.info,
         },
       }));
 
-      setError("");
+      setError(null);
 
       return true;
     } catch (error) {
       console.error("Initial PLC read error:", error);
 
-      setError(error instanceof Error ? error.message : "PLC read failed");
+      if (error && typeof error === "object" && "type" in error) {
+        setError(error as PLCError);
+      } else {
+        setError(
+          createError(
+            "read",
+            error instanceof Error ? error.message : "PLC read failed.",
+          ),
+        );
+      }
+
+      setMachine((previous) => ({
+        ...previous,
+        connected: false,
+      }));
 
       return false;
     }
@@ -145,7 +351,7 @@ export function usePLCTags(
         },
       });
 
-      setError("");
+      setError(null);
 
       return;
     }
@@ -154,6 +360,14 @@ export function usePLCTags(
     let cancelled = false;
 
     async function start() {
+      /*
+      |--------------------------------------------------------------------------
+      | CLEAR PREVIOUS ERROR
+      |--------------------------------------------------------------------------
+      */
+
+      setError(null);
+
       /*
       |--------------------------------------------------------------------------
       | 1. CONNECT TO PLC
@@ -168,7 +382,7 @@ export function usePLCTags(
 
       /*
       |--------------------------------------------------------------------------
-      | 2. READ PLC ONCE
+      | 2. INITIAL PLC READ
       |--------------------------------------------------------------------------
       */
 
@@ -183,25 +397,42 @@ export function usePLCTags(
       | 3. OPEN WEBSOCKET
       |--------------------------------------------------------------------------
       |
-      | After the initial read we do NOT poll/read PLC anymore.
+      | From this point forward we do NOT manually poll the PLC.
       |
-      | We only listen for ADS subscription changes.
+      | The backend ADS subscriptions provide updates whenever
+      | the subscribed PLC data changes.
       |
       */
 
       socket = new WebSocket(WS_URL);
 
+      /*
+      |--------------------------------------------------------------------------
+      | WEBSOCKET OPEN
+      |--------------------------------------------------------------------------
+      */
+
       socket.onopen = () => {
+        if (cancelled) {
+          return;
+        }
+
         console.log("WebSocket connected");
+
+        setError(null);
       };
 
       /*
       |--------------------------------------------------------------------------
-      | 4. LISTEN FOR CHANGES
+      | WEBSOCKET MESSAGE
       |--------------------------------------------------------------------------
       */
 
       socket.onmessage = (event) => {
+        if (cancelled) {
+          return;
+        }
+
         try {
           const message = JSON.parse(event.data);
 
@@ -209,7 +440,7 @@ export function usePLCTags(
 
           /*
           |--------------------------------------------------------------------------
-          | JOINTS CHANGED
+          | JOINTS
           |--------------------------------------------------------------------------
           */
 
@@ -228,7 +459,7 @@ export function usePLCTags(
 
           /*
           |--------------------------------------------------------------------------
-          | SENSORS CHANGED
+          | SENSORS
           |--------------------------------------------------------------------------
           */
 
@@ -247,7 +478,7 @@ export function usePLCTags(
 
           /*
           |--------------------------------------------------------------------------
-          | CONTROL CHANGED
+          | CONTROL
           |--------------------------------------------------------------------------
           */
 
@@ -266,7 +497,7 @@ export function usePLCTags(
 
           /*
           |--------------------------------------------------------------------------
-          | INFO CHANGED
+          | INFO
           |--------------------------------------------------------------------------
           */
 
@@ -290,12 +521,22 @@ export function usePLCTags(
           */
 
           if (message.type === "plc-error") {
-            setError(message.data || "PLC error");
+            setMachine((previous) => ({
+              ...previous,
+              connected: false,
+            }));
+
+            setError(
+              createError(
+                "plc",
+                message.data || "The PLC reported a communication error.",
+              ),
+            );
 
             return;
           }
         } catch (error) {
-          console.error("WebSocket message error:", error);
+          console.error("WebSocket message parsing error:", error);
         }
       };
 
@@ -308,12 +549,16 @@ export function usePLCTags(
       socket.onclose = () => {
         console.log("WebSocket disconnected");
 
-        if (!cancelled) {
-          setMachine((previous) => ({
-            ...previous,
-            connected: false,
-          }));
+        if (cancelled) {
+          return;
         }
+
+        setMachine((previous) => ({
+          ...previous,
+          connected: false,
+        }));
+
+        setError(createError("websocket"));
       };
 
       /*
@@ -322,10 +567,19 @@ export function usePLCTags(
       |--------------------------------------------------------------------------
       */
 
-      socket.onerror = () => {
-        console.error("WebSocket connection error");
+      socket.onerror = (event) => {
+        console.error("WebSocket connection error:", event);
 
-        setError("WebSocket connection failed");
+        if (cancelled) {
+          return;
+        }
+
+        setMachine((previous) => ({
+          ...previous,
+          connected: false,
+        }));
+
+        setError(createError("websocket"));
       };
     }
 
@@ -342,9 +596,16 @@ export function usePLCTags(
 
       if (socket) {
         socket.close();
+        socket = undefined;
       }
     };
   }, [client, clientName]);
+
+  /*
+  |--------------------------------------------------------------------------
+  | RETURN
+  |--------------------------------------------------------------------------
+  */
 
   return {
     machine,

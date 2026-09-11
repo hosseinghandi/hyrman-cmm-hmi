@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Header } from "./components/layout/Header";
 import { JointGrid } from "./components/joints/JointGrid";
 import { RegisterClientModal } from "./components/modals/RegisterClientModal";
@@ -26,7 +26,7 @@ function App() {
     machine.plcData.axisControl.length > 0 &&
     machine.plcData.sensors.length > 0 &&
     machine.plcData.info !== null;
-  console.log(dataIsAvailable);
+
   return (
     <div className="mt-0 min-h-screen bg-[#1e1e1e] px-10 pt-4">
       <Header
@@ -38,15 +38,61 @@ function App() {
       />
 
       <main className="p-4  mt-2">
-        {error && (
-          <div className="mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-600">
-            {error}
+        {error ? (
+          <div className="flex min-h-[400px] items-center justify-center p-6">
+            <div className="w-full max-w-lg rounded-xl border border-red-300 bg-red-50 p-6 text-center shadow-sm">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-100">
+                <svg
+                  className="h-7 w-7 text-red-600"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 9v4m0 4h.01M10.29 3.86l-7.82 14a2 2 0 001.75 2.98h15.56a2 2 0 001.75-2.98l-7.82-14a2 2 0 00-3.5 0z"
+                  />
+                </svg>
+              </div>
+
+              <h2 className="text-lg font-semibold text-red-800">
+                {error.title}
+              </h2>
+
+              <p className="mt-2 text-sm leading-6 text-red-700">
+                {error.message}
+              </p>
+
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-6 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 active:bg-blue-800"
+              >
+                <svg
+                  className="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M4 4v5h5M20 20v-5h-5M5.5 9A7 7 0 0117 6.5L20 9M18.5 15A7 7 0 017 17.5L4 15"
+                  />
+                </svg>
+                Try again
+              </button>
+            </div>
           </div>
-        )}
-        {!error && dataIsAvailable ? (
-          <JointGrid PLCData={machine.plcData} />
+        ) : !dataIsAvailable ? (
+          <div className="fixed inset-0 flex items-center justify-center">
+            <div className="h-10 w-10 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600" />
+          </div>
         ) : (
-          <h1>Loading....</h1>
+          <JointGrid PLCData={machine.plcData} />
         )}
       </main>
 

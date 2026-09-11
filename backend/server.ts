@@ -3,12 +3,18 @@ import cors from "cors";
 import { Client } from "ads-client";
 import { WebSocketServer, WebSocket } from "ws";
 import { createServer } from "http";
+import path from "path";
+import { fileURLToPath } from "url";
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = 3001;
+const frontendPath = path.join(__dirname, "../dist");
 
 app.use(cors());
 app.use(express.json());
+app.use(express.static(frontendPath));
 
 /*
 |--------------------------------------------------------------------------
@@ -425,7 +431,13 @@ app.get("/api/read-plc", async (_req, res) => {
 |--------------------------------------------------------------------------
 */
 
+app.get("/{*splat}", (_req, res) => {
+  res.sendFile(path.join(frontendPath, "index.html"));
+});
+
 httpServer.listen(PORT, "0.0.0.0", () => {
   console.log(`Backend server running on port ${PORT}`);
-  console.log(`WebSocket server running on port ${PORT}`);
+  console.log(`HMI available at http://localhost:${PORT}`);
+  console.log(`LAN HMI available on port ${PORT}`);
+  console.log(`WebSocket server running on port ${PORT}/ws`);
 });

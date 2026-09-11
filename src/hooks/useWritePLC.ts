@@ -1,14 +1,12 @@
 import { useState } from "react";
 
-const API_URL = "http://localhost:3001";
-
 export function useWritePLC() {
   const [PlcWriteError, setPlcWriteError] = useState("");
 
   async function writePLC(path: string, value: unknown) {
     try {
       setPlcWriteError("");
-      const response = await fetch(`${API_URL}/api/write-plc`, {
+      const response = await fetch(`/api/write-plc`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

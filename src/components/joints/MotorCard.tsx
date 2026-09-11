@@ -66,8 +66,8 @@ export function MotorCard({
               group
               relative
               flex
-              h-12
-              w-12
+              h-10
+              w-10
               shrink-0
               items-center
               justify-center
@@ -134,7 +134,7 @@ export function MotorCard({
           <div>
             <div
               className="
-                text-sm
+                text-[12px]
                 font-bold
                 uppercase
                 tracking-wide

@@ -1,5 +1,16 @@
+# Dependencies
+node_modules/
+backend-runtime/node_modules/
+
+# Build output
+dist/
+dist-ssr/
+backend-dist/
+build/
+release/
+
 # Logs
-logs
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -7,40 +18,23 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
+# Environment variables
+.env
+.env.local
+.env.*.local
 *.local
 
-# Editor directories and files
+# Editor
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
+.idea/
+
+# Visual Studio
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
-
-# dependencies
-node_modules/
-
-# build
-dist/
-build/
-
-# environment variables
-.env
-.env.local
-.env.*.local
-
-# logs
-*.log
-
-# editor
-.vscode/
-.idea/
 
 # OS
 .DS_Store

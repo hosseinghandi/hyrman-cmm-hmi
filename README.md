@@ -1,75 +1,177 @@
-# React + TypeScript + Vite
+# HYRMAN CMM HMI
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+## Installation
 
-Currently, two official plugins are available:
+### 1. Clone the repository
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Open PowerShell and run:
 
-## React Compiler
+    git clone https://github.com/hosseinghandi/hyrman-cmm-hmi.git
+    cd hyrman-cmm-hmi
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### 2. Install the main dependencies
 
-## Expanding the ESLint configuration
+Install the project dependencies:
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+    npm install
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+### 3. Install backend runtime dependencies
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+The backend is written in TypeScript and is compiled to JavaScript during the build.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Install the runtime packages required by the compiled backend:
 
-```
+    npm install --prefix backend-runtime express cors ads-client ws
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+This creates the required backend runtime environment:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+    backend-runtime/
+    ├── node_modules/
+    ├── package.json
+    └── package-lock.json
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+You do not need to manually create the backend JavaScript files.
 
-```
+### 4. Build the project
+
+Run:
+
+    npm run build
+
+This builds the frontend and compiles the backend.
+
+The build automatically creates:
+
+    dist/
+    backend-dist/
+
+The backend TypeScript:
+
+    backend/server.ts
+
+is compiled to:
+
+    backend-dist/server.js
+
+### 5. Run the Electron application
+
+Start the Windows Electron application:
+
+    npm run electron
+
+Electron will automatically:
+
+- Start the Node.js backend
+- Wait for the backend to become available
+- Open the HMI window
+
+You do not need to run `npm run backend` separately when using Electron.
+
+### 6. Create the Windows installer
+
+To create the Windows installer:
+
+    npm run electron:build
+
+The installer will be generated inside:
+
+    release/
+
+The generated file will be similar to:
+
+    HYRMAN CMM HMI Setup 0.0.0.exe
+
+Run the installer to install the HMI on Windows.
+
+### 7. Run the installed application
+
+After installation, start:
+
+    HYRMAN CMM HMI
+
+The installed Electron application automatically starts the backend and opens the HMI.
+
+No additional Node.js commands are required after installation.
+
+---
+
+## Development Mode
+
+If you want to develop and test the HMI in a browser, use two terminals.
+
+### Terminal 1 — Backend
+
+Run:
+
+    npm run backend
+
+The backend will run on:
+
+    http://localhost:3001
+
+Keep this terminal running.
+
+### Terminal 2 — Frontend
+
+Open another terminal in the project directory and run:
+
+    npm run dev
+
+Vite will provide a development URL, normally:
+
+    http://localhost:5173
+
+Open this address in your browser.
+
+---
+
+## PLC Configuration
+
+The HMI communicates with a Beckhoff PLC using ADS.
+
+The PLC connection requires:
+
+- Target AMS Net ID
+- Target ADS Port
+- Router Address
+- Router TCP Port
+- Local AMS Net ID
+- Local ADS Port
+
+The values depend on the TwinCAT and network configuration of the machine.
+
+The computer running the HMI must be able to communicate with the Beckhoff PLC.
+
+---
+
+## Important Notes
+
+- Node.js is required for development and building the application.
+- The `backend-runtime` directory contains the runtime dependencies required by the packaged backend.
+- `backend-dist` is generated automatically by the build process.
+- `dist` is generated automatically by Vite.
+- `release` is generated automatically by Electron Builder.
+- The installed Electron application starts the backend automatically.
+- A Beckhoff PLC with the correct ADS configuration is required for actual machine communication.
+- Do not commit `node_modules`, `dist`, `backend-dist`, or `release` to Git.
+
+---
+
+## Quick Setup
+
+For a new developer, the complete setup is:
+
+    git clone https://github.com/hosseinghandi/hyrman-cmm-hmi.git
+    cd hyrman-cmm-hmi
+    npm install
+    npm install --prefix backend-runtime express cors ads-client ws
+    npm run build
+    npm run electron
+
+To create the Windows installer:
+
+    npm run electron:build
+
+The installer will be available in:
+
+    release/
