@@ -47,12 +47,8 @@ const wss = new WebSocketServer({
 |
 */
 let client = new Client({
-    targetAmsNetId: "",
-    targetAdsPort: 0,
-    routerAddress: "",
-    routerTcpPort: 0,
-    localAmsNetId: "",
-    localAdsPort: 0,
+    targetAmsNetId: "127.0.0.1.1.1",
+    targetAdsPort: 851,
     rawClient: false,
 });
 /*
@@ -104,6 +100,12 @@ function sendToFrontend(type, data) {
         }
     });
 }
+app.get("/api/status", (_req, res) => {
+    res.json({
+        backend: true,
+        plcConnected,
+    });
+});
 /*
 |--------------------------------------------------------------------------
 | REMOVE OLD SUBSCRIPTIONS
@@ -221,33 +223,26 @@ wss.on("connection", (ws) => {
 app.post("/api/StartConnectingPLC", async (req, res) => {
     try {
         const { targetAmsNetId, targetAdsPort, routerAddress, routerTcpPort, localAmsNetId, localAdsPort, rawClient, } = req.body;
+        //
+        console.log(req.body);
         /*
         |--------------------------------------------------------------------------
         | VALIDATE CONFIGURATION
         |--------------------------------------------------------------------------
         */
         if (!targetAmsNetId ||
-            !targetAdsPort ||
-            !routerAddress ||
-            !routerTcpPort ||
-            !localAmsNetId ||
-            !localAdsPort) {
+            !targetAdsPort
+        // !routerAddress ||
+        // !routerTcpPort ||
+        // !localAmsNetId ||
+        // !localAdsPort
+        ) {
             return res.status(400).json({
                 success: false,
                 error: "Invalid PLC connection configuration",
             });
         }
-        /*
-        |--------------------------------------------------------------------------
-        | REMOVE OLD SUBSCRIPTIONS
-        |--------------------------------------------------------------------------
-        */
         await clearSubscriptions();
-        /*
-        |--------------------------------------------------------------------------
-        | DISCONNECT PREVIOUS PLC
-        |--------------------------------------------------------------------------
-        */
         if (plcConnected) {
             try {
                 await client.disconnect();
@@ -264,30 +259,19 @@ app.post("/api/StartConnectingPLC", async (req, res) => {
         */
         client = new Client({
             targetAmsNetId,
-            targetAdsPort,
-            routerAddress,
-            routerTcpPort,
-            localAmsNetId,
-            localAdsPort,
+            targetAdsPort: Number(targetAdsPort),
+            routerAddress: routerAddress || undefined,
+            routerTcpPort: routerTcpPort ? Number(routerTcpPort) : undefined,
+            localAmsNetId: localAmsNetId || undefined,
+            localAdsPort: localAdsPort ? Number(localAdsPort) : undefined,
             rawClient: rawClient ?? false,
         });
-        /*
-        |--------------------------------------------------------------------------
-        | CONNECT TO PLC
-        |--------------------------------------------------------------------------
-        */
         const connection = await client.connect();
         plcConnected = true;
         console.log("Connected to PLC");
         console.log("Target AMS:", connection.targetAmsNetId);
         console.log("Local AMS:", connection.localAmsNetId);
         console.log("Local ADS Port:", connection.localAdsPort);
-        /*
-        |--------------------------------------------------------------------------
-        | START ADS SUBSCRIPTIONS
-        |--------------------------------------------------------------------------
-        |
-        */
         await subscribeToPLCData();
         return res.json({
             success: true,
@@ -360,7 +344,7 @@ app.get("/api/read-plc", async (_req, res) => {
             data: {
                 joints: axisResult.value,
                 sensors: boardsResult.value,
-                axisCtrl: boardsCtrlResult.value,
+                axisControl: boardsCtrlResult.value,
                 info: infoResult.value,
             },
         });

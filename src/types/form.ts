@@ -3,10 +3,10 @@ export interface ClientFormData {
   clientId: string;
   targetAmsNetId: string;
   targetAdsPort: string;
-  routerAddress: string;
-  routerTcpPort: string;
-  localAmsNetId: string;
-  localAdsPort: string;
+  routerAddress: string | undefined;
+  routerTcpPort: string | undefined;
+  localAmsNetId: string | undefined;
+  localAdsPort: string | undefined;
 }
 
 export interface RegisterClientModalProps {

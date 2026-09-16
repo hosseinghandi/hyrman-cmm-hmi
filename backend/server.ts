@@ -52,12 +52,8 @@ const wss = new WebSocketServer({
 |
 */
 let client = new Client({
-  targetAmsNetId: "",
-  targetAdsPort: 0,
-  routerAddress: "",
-  routerTcpPort: 0,
-  localAmsNetId: "",
-  localAdsPort: 0,
+  targetAmsNetId: "127.0.0.1.1.1",
+  targetAdsPort: 851,
   rawClient: false,
 });
 
@@ -113,6 +109,13 @@ function sendToFrontend(type: string, data: unknown) {
     }
   });
 }
+
+app.get("/api/status", (_req, res) => {
+  res.json({
+    backend: true,
+    plcConnected,
+  });
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -233,6 +236,7 @@ wss.on("connection", (ws) => {
 |--------------------------------------------------------------------------
 |
 */
+
 app.post("/api/StartConnectingPLC", async (req, res) => {
   try {
     const {
@@ -245,6 +249,9 @@ app.post("/api/StartConnectingPLC", async (req, res) => {
       rawClient,
     } = req.body;
 
+    //
+
+    console.log(req.body);
     /*
     |--------------------------------------------------------------------------
     | VALIDATE CONFIGURATION
@@ -253,11 +260,11 @@ app.post("/api/StartConnectingPLC", async (req, res) => {
 
     if (
       !targetAmsNetId ||
-      !targetAdsPort ||
-      !routerAddress ||
-      !routerTcpPort ||
-      !localAmsNetId ||
-      !localAdsPort
+      !targetAdsPort
+      // !routerAddress ||
+      // !routerTcpPort ||
+      // !localAmsNetId ||
+      // !localAdsPort
     ) {
       return res.status(400).json({
         success: false,
@@ -265,19 +272,7 @@ app.post("/api/StartConnectingPLC", async (req, res) => {
       });
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | REMOVE OLD SUBSCRIPTIONS
-    |--------------------------------------------------------------------------
-    */
     await clearSubscriptions();
-
-    /*
-    |--------------------------------------------------------------------------
-    | DISCONNECT PREVIOUS PLC
-    |--------------------------------------------------------------------------
-    */
-
     if (plcConnected) {
       try {
         await client.disconnect();
@@ -296,37 +291,21 @@ app.post("/api/StartConnectingPLC", async (req, res) => {
 
     client = new Client({
       targetAmsNetId,
-      targetAdsPort,
-      routerAddress,
-      routerTcpPort,
-      localAmsNetId,
-      localAdsPort,
+      targetAdsPort: Number(targetAdsPort),
+      routerAddress: routerAddress || undefined,
+      routerTcpPort: routerTcpPort ? Number(routerTcpPort) : undefined,
+      localAmsNetId: localAmsNetId || undefined,
+      localAdsPort: localAdsPort ? Number(localAdsPort) : undefined,
       rawClient: rawClient ?? false,
     });
-
-    /*
-    |--------------------------------------------------------------------------
-    | CONNECT TO PLC
-    |--------------------------------------------------------------------------
-    */
-
     const connection = await client.connect();
-
     plcConnected = true;
-
     console.log("Connected to PLC");
     console.log("Target AMS:", connection.targetAmsNetId);
     console.log("Local AMS:", connection.localAmsNetId);
     console.log("Local ADS Port:", connection.localAdsPort);
 
-    /*
-    |--------------------------------------------------------------------------
-    | START ADS SUBSCRIPTIONS
-    |--------------------------------------------------------------------------
-    |
-    */
     await subscribeToPLCData();
-
     return res.json({
       success: true,
       message: "PLC is found and connected",
@@ -411,7 +390,7 @@ app.get("/api/read-plc", async (_req, res) => {
       data: {
         joints: axisResult.value,
         sensors: boardsResult.value,
-        axisCtrl: boardsCtrlResult.value,
+        axisControl: boardsCtrlResult.value,
         info: infoResult.value,
       },
     });

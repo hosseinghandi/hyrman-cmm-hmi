@@ -5,27 +5,88 @@ import { RegisterClientModal } from "./components/modals/RegisterClientModal";
 import { ResetErrorModal } from "./components/modals/ResetErrorModal";
 import { usePLCTags } from "./hooks/usePLCTags";
 import { useClientsStorage } from "./hooks/useClientsStorage";
+import { useCheckConnection } from "./hooks/useCheckConnection";
 
 function App() {
   const [registerClientOpen, setRegisterClientOpen] = useState(false);
   const [resetErrorOpen, setResetErrorOpen] = useState(false);
+  const [serverSideRender, setServerSideRender] = useState(false);
 
   const { clients, selectedClientId, hasClient, loaded, saveClient } =
     useClientsStorage();
 
+  const { backendRunning, checked } = useCheckConnection();
+
   useEffect(() => {
-    if (loaded && !hasClient) {
+    if (!loaded || !checked) {
+      return;
+    }
+
+    // ------------------------------------------------------------
+    // CENTRAL BECKHOFF SERVER AVAILABLE
+    // ------------------------------------------------------------
+
+    if (backendRunning) {
+      console.log("Central Beckhoff server available");
+      setServerSideRender(true);
+      setRegisterClientOpen(false);
+
+      return;
+    }
+
+    // ------------------------------------------------------------
+    // CENTRAL SERVER NOT AVAILABLE
+    // ------------------------------------------------------------
+
+    console.log("Central Beckhoff server not available");
+
+    setServerSideRender(false);
+
+    // No saved PLC configuration -> ask user
+    if (!hasClient) {
       setRegisterClientOpen(true);
     }
-  }, [loaded, hasClient]);
+  }, [loaded, checked, hasClient, backendRunning]);
 
-  const { machine, error } = usePLCTags(clients[0], selectedClientId);
+  /*
+  |--------------------------------------------------------------------------
+  | PLC DATA
+  |--------------------------------------------------------------------------
+  */
+
+  const { machine, error } = usePLCTags(
+    clients[0],
+    selectedClientId,
+    serverSideRender,
+  );
+
+  /*
+  |--------------------------------------------------------------------------
+  | CHECK IF ALL PLC DATA IS AVAILABLE
+  |--------------------------------------------------------------------------
+  */
 
   const dataIsAvailable =
     machine.plcData.joints.length > 0 &&
     machine.plcData.axisControl.length > 0 &&
     machine.plcData.sensors.length > 0 &&
     machine.plcData.info !== null;
+  console.log(backendRunning, checked, machine);
+
+  /*
+  |--------------------------------------------------------------------------
+  | RENDER
+  |--------------------------------------------------------------------------
+  */
+
+  console.log("App state:", {
+    backendRunning,
+    checked,
+    serverSideRender,
+    machineConnected: machine.connected,
+    dataIsAvailable,
+    plcData: machine.plcData,
+  });
 
   return (
     <div className="mt-0 min-h-screen bg-[#1e1e1e] px-10 pt-4">
@@ -37,7 +98,13 @@ function App() {
         onResetError={() => setResetErrorOpen(true)}
       />
 
-      <main className="p-4  mt-2">
+      <main className="mt-2 p-4">
+        {/*
+        |--------------------------------------------------------------------------
+        | ERROR
+        |--------------------------------------------------------------------------
+        */}
+
         {error ? (
           <div className="flex min-h-[400px] items-center justify-center p-6">
             <div className="w-full max-w-lg rounded-xl border border-red-300 bg-red-50 p-6 text-center shadow-sm">
@@ -52,7 +119,7 @@ function App() {
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    d="M12 9v4m0 4h.01M10.29 3.86l-7.82 14a2 2 0 001.75 2.98h15.56a2 2 0 001.75-2.98l-7.82-14a2 2 0 00-3.5 0z"
+                    d="M12 9v4m0 4h.01M10.29 3.86l-7.82 14a2 2 0 001.75 2.98h15.56a2 2 0 001.75-2.98l-7.82-14-3.5 0z"
                   />
                 </svg>
               </div>
@@ -87,14 +154,32 @@ function App() {
               </button>
             </div>
           </div>
-        ) : !dataIsAvailable ? (
+        ) : /*
+        |--------------------------------------------------------------------------
+        | WAITING FOR CONNECTION / PLC DATA
+        |--------------------------------------------------------------------------
+        */
+
+        !dataIsAvailable ? (
           <div className="fixed inset-0 flex items-center justify-center">
             <div className="h-10 w-10 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600" />
           </div>
         ) : (
+          /*
+        |--------------------------------------------------------------------------
+        | PLC DATA AVAILABLE
+        |--------------------------------------------------------------------------
+        */
+
           <JointGrid PLCData={machine.plcData} />
         )}
       </main>
+
+      {/*
+      |--------------------------------------------------------------------------
+      | REGISTER CLIENT MODAL
+      |--------------------------------------------------------------------------
+      */}
 
       <RegisterClientModal
         isOpen={registerClientOpen}
@@ -102,6 +187,12 @@ function App() {
         onSave={saveClient}
         initialClient={hasClient ? clients[0] : undefined}
       />
+
+      {/*
+      |--------------------------------------------------------------------------
+      | RESET ERROR MODAL
+      |--------------------------------------------------------------------------
+      */}
 
       <ResetErrorModal
         isOpen={resetErrorOpen}

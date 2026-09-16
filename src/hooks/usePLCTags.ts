@@ -1,89 +1,19 @@
 import { useEffect, useState } from "react";
-
 import type { Machine } from "../types/machine";
 import type { ClientFormData } from "../types/form";
 import type { PlcData } from "../types/PLCData";
-
+import createError from "../utilits/createError";
+import type { PLCError } from "../utilits/createError";
 const WS_URL =
   window.location.protocol === "https:"
     ? `wss://${window.location.host}/ws`
     : `ws://${window.location.host}/ws`;
 
-/*
-|--------------------------------------------------------------------------
-| ERROR TYPES
-|--------------------------------------------------------------------------
-*/
-
-type ErrorType = "server" | "plc" | "read" | "websocket" | "unknown";
-
-type PLCError = {
-  type: ErrorType;
-  title: string;
-  message: string;
-};
-
-/*
-|--------------------------------------------------------------------------
-| CREATE FRIENDLY ERROR
-|--------------------------------------------------------------------------
-*/
-
-function createError(type: ErrorType, message?: string): PLCError {
-  switch (type) {
-    case "server":
-      return {
-        type,
-        title: "HMI Server Offline",
-        message:
-          "The HMI server cannot be reached. Make sure the server is running.",
-      };
-
-    case "plc":
-      return {
-        type,
-        title: "PLC Connection Failed",
-        message:
-          message ||
-          "The HMI server is running, but the PLC could not be connected. Check the PLC connection and network settings.",
-      };
-
-    case "read":
-      return {
-        type,
-        title: "PLC Data Read Failed",
-        message:
-          message ||
-          "The PLC is connected, but the HMI could not read the required data.",
-      };
-
-    case "websocket":
-      return {
-        type,
-        title: "Communication Lost",
-        message: "The connection between the HMI and server was lost.",
-      };
-
-    default:
-      return {
-        type: "unknown",
-        title: "Connection Error",
-        message:
-          message ||
-          "An unexpected error occurred while communicating with the machine.",
-      };
-  }
-}
-
-/*
-|--------------------------------------------------------------------------
-| HOOK
-|--------------------------------------------------------------------------
-*/
-
+// Main hook
 export function usePLCTags(
   client: ClientFormData | undefined,
   clientName: string,
+  serverSideRendering: boolean,
 ) {
   const [machine, setMachine] = useState<Machine>({
     name: clientName,
@@ -108,7 +38,6 @@ export function usePLCTags(
     if (!client) {
       return false;
     }
-
     try {
       const plcConfig = {
         targetAmsNetId: client.targetAmsNetId,
@@ -297,11 +226,8 @@ export function usePLCTags(
 
         plcData: {
           joints: Array.isArray(data.joints) ? data.joints : [],
-
           sensors: Array.isArray(data.sensors) ? data.sensors : [],
-
           axisControl: Array.isArray(data.axisControl) ? data.axisControl : [],
-
           info: data.info,
         },
       }));
@@ -339,7 +265,7 @@ export function usePLCTags(
   */
 
   useEffect(() => {
-    if (!client) {
+    if (!client && !serverSideRendering) {
       setMachine({
         name: "",
         connected: false,
@@ -360,57 +286,53 @@ export function usePLCTags(
     let cancelled = false;
 
     async function start() {
-      /*
-      |--------------------------------------------------------------------------
-      | CLEAR PREVIOUS ERROR
-      |--------------------------------------------------------------------------
-      */
-
       setError(null);
 
-      /*
-      |--------------------------------------------------------------------------
-      | 1. CONNECT TO PLC
-      |--------------------------------------------------------------------------
-      */
+      // ============================================================
+      // SERVER-SIDE MODE
+      // ============================================================
+      // Beckhoff Node server is already connected to the PLC.
+      // Do NOT call StartConnectingPLC.
+      // Just read the existing PLC data.
+      // ============================================================
 
-      const connected = await connectToPLC();
+      if (serverSideRendering) {
+        console.log("Server-side mode: using existing PLC connection");
 
-      if (!connected || cancelled) {
-        return;
+        const readSuccess = await readPLCOnce();
+        console.log(readSuccess);
+        if (!readSuccess || cancelled) {
+          return;
+        }
       }
 
-      /*
-      |--------------------------------------------------------------------------
-      | 2. INITIAL PLC READ
-      |--------------------------------------------------------------------------
-      */
+      // ============================================================
+      // MANUAL MODE
+      // ============================================================
+      // No central PLC connection is being used.
+      // Connect using the saved PLC configuration.
+      // ============================================================
+      else {
+        console.log("Manual mode: connecting to PLC");
 
-      const readSuccess = await readPLCOnce();
+        const connected = await connectToPLC();
 
-      if (!readSuccess || cancelled) {
-        return;
+        if (!connected || cancelled) {
+          return;
+        }
+
+        const readSuccess = await readPLCOnce();
+
+        if (!readSuccess || cancelled) {
+          return;
+        }
       }
 
-      /*
-      |--------------------------------------------------------------------------
-      | 3. OPEN WEBSOCKET
-      |--------------------------------------------------------------------------
-      |
-      | From this point forward we do NOT manually poll the PLC.
-      |
-      | The backend ADS subscriptions provide updates whenever
-      | the subscribed PLC data changes.
-      |
-      */
+      // ============================================================
+      // WEBSOCKET
+      // ============================================================
 
       socket = new WebSocket(WS_URL);
-
-      /*
-      |--------------------------------------------------------------------------
-      | WEBSOCKET OPEN
-      |--------------------------------------------------------------------------
-      */
 
       socket.onopen = () => {
         if (cancelled) {
@@ -422,12 +344,6 @@ export function usePLCTags(
         setError(null);
       };
 
-      /*
-      |--------------------------------------------------------------------------
-      | WEBSOCKET MESSAGE
-      |--------------------------------------------------------------------------
-      */
-
       socket.onmessage = (event) => {
         if (cancelled) {
           return;
@@ -438,11 +354,33 @@ export function usePLCTags(
 
           console.log("WebSocket message:", message);
 
-          /*
-          |--------------------------------------------------------------------------
-          | JOINTS
-          |--------------------------------------------------------------------------
-          */
+          // ========================================================
+          // CONNECTION STATUS
+          // ========================================================
+
+          if (message.type === "connection-status") {
+            const backend = message.data?.backend === true;
+            const plcConnected = message.data?.plcConnected === true;
+
+            setMachine((previous) => ({
+              ...previous,
+              connected: backend && plcConnected,
+            }));
+
+            if (!backend) {
+              setError(createError("server"));
+            } else if (!plcConnected) {
+              setError(createError("plc"));
+            } else {
+              setError(null);
+            }
+
+            return;
+          }
+
+          // ========================================================
+          // JOINTS
+          // ========================================================
 
           if (message.type === "plc-joints") {
             setMachine((previous) => ({
@@ -457,11 +395,9 @@ export function usePLCTags(
             return;
           }
 
-          /*
-          |--------------------------------------------------------------------------
-          | SENSORS
-          |--------------------------------------------------------------------------
-          */
+          // ========================================================
+          // SENSORS
+          // ========================================================
 
           if (message.type === "plc-sensors") {
             setMachine((previous) => ({
@@ -476,11 +412,9 @@ export function usePLCTags(
             return;
           }
 
-          /*
-          |--------------------------------------------------------------------------
-          | CONTROL
-          |--------------------------------------------------------------------------
-          */
+          // ========================================================
+          // CONTROL
+          // ========================================================
 
           if (message.type === "plc-control") {
             setMachine((previous) => ({
@@ -495,11 +429,9 @@ export function usePLCTags(
             return;
           }
 
-          /*
-          |--------------------------------------------------------------------------
-          | INFO
-          |--------------------------------------------------------------------------
-          */
+          // ========================================================
+          // INFO
+          // ========================================================
 
           if (message.type === "plc-info") {
             setMachine((previous) => ({
@@ -514,11 +446,9 @@ export function usePLCTags(
             return;
           }
 
-          /*
-          |--------------------------------------------------------------------------
-          | PLC ERROR
-          |--------------------------------------------------------------------------
-          */
+          // ========================================================
+          // PLC ERROR
+          // ========================================================
 
           if (message.type === "plc-error") {
             setMachine((previous) => ({
@@ -540,11 +470,9 @@ export function usePLCTags(
         }
       };
 
-      /*
-      |--------------------------------------------------------------------------
-      | WEBSOCKET CLOSED
-      |--------------------------------------------------------------------------
-      */
+      // ============================================================
+      // WEBSOCKET CLOSED
+      // ============================================================
 
       socket.onclose = () => {
         console.log("WebSocket disconnected");
@@ -561,11 +489,9 @@ export function usePLCTags(
         setError(createError("websocket"));
       };
 
-      /*
-      |--------------------------------------------------------------------------
-      | WEBSOCKET ERROR
-      |--------------------------------------------------------------------------
-      */
+      // ============================================================
+      // WEBSOCKET ERROR
+      // ============================================================
 
       socket.onerror = (event) => {
         console.error("WebSocket connection error:", event);
@@ -585,11 +511,9 @@ export function usePLCTags(
 
     start();
 
-    /*
-    |--------------------------------------------------------------------------
-    | CLEANUP
-    |--------------------------------------------------------------------------
-    */
+    // ============================================================
+    // CLEANUP
+    // ============================================================
 
     return () => {
       cancelled = true;
@@ -599,7 +523,7 @@ export function usePLCTags(
         socket = undefined;
       }
     };
-  }, [client, clientName]);
+  }, [client, clientName, serverSideRendering]);
 
   /*
   |--------------------------------------------------------------------------

@@ -121,14 +121,10 @@ export function RegisterClientModal({
     "clientId",
     "targetAmsNetId",
     "targetAdsPort",
-    "routerAddress",
-    "routerTcpPort",
-    "localAmsNetId",
-    "localAdsPort",
   ];
 
   const fieldHasError = (field: keyof ClientFormData) => {
-    return submitted && form[field].trim() === "";
+    return submitted && form[field]?.trim() === "";
   };
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -137,7 +133,7 @@ export function RegisterClientModal({
     setSubmitted(true);
 
     const hasMissingRequiredField = requiredFields.some(
-      (field) => form[field].trim() === "",
+      (field) => form[field]?.trim() === "",
     );
 
     if (hasMissingRequiredField) {
@@ -149,10 +145,12 @@ export function RegisterClientModal({
       clientId: form.clientId.trim(),
       targetAmsNetId: form.targetAmsNetId.trim(),
       targetAdsPort: form.targetAdsPort.trim(),
-      routerAddress: form.routerAddress.trim(),
-      routerTcpPort: form.routerTcpPort.trim(),
-      localAmsNetId: form.localAmsNetId.trim(),
-      localAdsPort: form.localAdsPort.trim(),
+
+      // Optional values: don't send empty strings
+      routerAddress: form.routerAddress?.trim() || undefined,
+      routerTcpPort: form.routerTcpPort?.trim() || undefined,
+      localAmsNetId: form.localAmsNetId?.trim() || undefined,
+      localAdsPort: form.localAdsPort?.trim() || undefined,
     };
 
     onSave(cleanedClient);
@@ -308,19 +306,17 @@ export function RegisterClientModal({
             <div className="grid grid-cols-2 gap-3">
               <InputField
                 label="Router Address"
-                value={form.routerAddress}
+                value={form?.routerAddress || ""}
                 onChange={(value) => updateField("routerAddress", value)}
                 placeholder="192.168.0.11"
-                required
                 error={fieldHasError("routerAddress")}
               />
 
               <InputField
                 label="Router TCP Port"
-                value={form.routerTcpPort}
+                value={form?.routerTcpPort || ""}
                 onChange={(value) => updateField("routerTcpPort", value)}
                 placeholder="48898"
-                required
                 error={fieldHasError("routerTcpPort")}
               />
             </div>
@@ -339,19 +335,17 @@ export function RegisterClientModal({
             <div className="grid grid-cols-2 gap-3">
               <InputField
                 label="Local AMS Net ID"
-                value={form.localAmsNetId}
+                value={form.localAmsNetId || ""}
                 onChange={(value) => updateField("localAmsNetId", value)}
                 placeholder="172.20.10.3.1.1"
-                required
                 error={fieldHasError("localAmsNetId")}
               />
 
               <InputField
                 label="Local ADS Port"
-                value={form.localAdsPort}
+                value={form.localAdsPort || ""}
                 onChange={(value) => updateField("localAdsPort", value)}
                 placeholder="32750"
-                required
                 error={fieldHasError("localAdsPort")}
               />
             </div>
@@ -359,7 +353,7 @@ export function RegisterClientModal({
 
           {/* Required field message */}
           {submitted &&
-            requiredFields.some((field) => form[field].trim() === "") && (
+            requiredFields.some((field) => form[field]?.trim() === "") && (
               <div className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-[11px] text-red-600">
                 Please fill in all mandatory fields.
               </div>
