@@ -1,6 +1,7 @@
 import type { AxisControlST } from "../../types/AxisControlST";
 import type { JointST } from "../../types/JointST";
 import type { SensorsST } from "../../types/SensorsST";
+import type { EtherCAT } from "../../types/ethercatST";
 import { SettingsIcon } from "../../utilits/getIcon";
 import { useWritePLC } from "../../hooks/useWritePLC";
 
@@ -13,14 +14,18 @@ interface JointCardProps {
   joint: JointST;
   sensors: SensorsST;
   control: AxisControlST;
+  degree: boolean;
   sJointDiag: string;
+  ethercat: EtherCAT;
   sJointErrorAct: boolean;
 }
 
 export function JointCard({
   jointID,
   joint,
+  degree,
   control,
+  ethercat,
   sJointDiag,
   sJointErrorAct,
 }: JointCardProps) {
@@ -114,7 +119,7 @@ export function JointCard({
               aria-label="Settings"
               title="Enter configuration mode"
             >
-              <SettingsIcon />
+              {joint.axis1.bConfigMode ? <span>X</span> : <SettingsIcon />}
             </button>
           </div>
         </div>
@@ -152,6 +157,7 @@ export function JointCard({
           joint={joint.axis1}
           enableMotor={control.bEnableMotor1}
           MotorAddressADS={`gHl.AdsCtrl[${jointID}].bEnableMotor1`}
+          degree={degree}
         />
 
         <MotorCard
@@ -159,9 +165,14 @@ export function JointCard({
           joint={joint.axis2}
           enableMotor={control.bEnableMotor2}
           MotorAddressADS={`gHl.AdsCtrl[${jointID}].bEnableMotor2`}
+          degree={degree}
         />
 
-        <VirtualMotor virtualMotor={joint.virtual} />
+        <VirtualMotor
+          virtualMotor={joint.virtual}
+          degree={degree}
+          setPoint={ethercat.commandSetPoint}
+        />
       </div>
 
       {/* Information / Error */}

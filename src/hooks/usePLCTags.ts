@@ -23,6 +23,7 @@ export function usePLCTags(
       sensors: [],
       axisControl: [],
       info: null,
+      ethercat: [],
     },
   });
 
@@ -229,6 +230,7 @@ export function usePLCTags(
           sensors: Array.isArray(data.sensors) ? data.sensors : [],
           axisControl: Array.isArray(data.axisControl) ? data.axisControl : [],
           info: data.info,
+          ethercat: data.ethercat,
         },
       }));
 
@@ -274,6 +276,7 @@ export function usePLCTags(
           sensors: [],
           axisControl: [],
           info: null,
+          ethercat: [],
         },
       });
 
@@ -374,6 +377,19 @@ export function usePLCTags(
             } else {
               setError(null);
             }
+
+            return;
+          }
+
+          if (message.type === "etherct-control") {
+            setMachine((previous) => ({
+              ...previous,
+              connected: true,
+              plcData: {
+                ...previous.plcData,
+                ethercat: Array.isArray(message.data) ? message.data : [],
+              },
+            }));
 
             return;
           }

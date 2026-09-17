@@ -21,7 +21,9 @@ export function JointGrid({ PLCData }: JointGridProps) {
           key={`joint-"jointData-"${index}`}
           jointID={index}
           joint={joint}
+          degree={sensorCount === 6 ? true : false}
           sensors={PLCData.sensors[index]}
+          ethercat={PLCData.ethercat[index]}
           control={PLCData.axisControl[index]}
           sJointDiag={PLCData?.info?.sJointDiag[index] ?? ""}
           sJointErrorAct={PLCData?.info?.sJointErrorAct[index] ?? false}

@@ -15,22 +15,17 @@ function App() {
   const { clients, selectedClientId, hasClient, loaded, saveClient } =
     useClientsStorage();
 
-  const { backendRunning, checked } = useCheckConnection();
+  const { backendRunning, checked, plcConnected } = useCheckConnection();
 
   useEffect(() => {
     if (!loaded || !checked) {
       return;
     }
 
-    // ------------------------------------------------------------
-    // CENTRAL BECKHOFF SERVER AVAILABLE
-    // ------------------------------------------------------------
-
-    if (backendRunning) {
+    if (backendRunning && plcConnected) {
       console.log("Central Beckhoff server available");
       setServerSideRender(true);
       setRegisterClientOpen(false);
-
       return;
     }
 
@@ -65,12 +60,14 @@ function App() {
   | CHECK IF ALL PLC DATA IS AVAILABLE
   |--------------------------------------------------------------------------
   */
-
+  console.log(machine);
   const dataIsAvailable =
     machine.plcData.joints.length > 0 &&
     machine.plcData.axisControl.length > 0 &&
     machine.plcData.sensors.length > 0 &&
+    machine.plcData.ethercat.length > 0 &&
     machine.plcData.info !== null;
+
   console.log(backendRunning, checked, machine);
 
   /*
@@ -78,15 +75,6 @@ function App() {
   | RENDER
   |--------------------------------------------------------------------------
   */
-
-  console.log("App state:", {
-    backendRunning,
-    checked,
-    serverSideRender,
-    machineConnected: machine.connected,
-    dataIsAvailable,
-    plcData: machine.plcData,
-  });
 
   return (
     <div className="mt-0 min-h-screen bg-[#1e1e1e] px-10 pt-4">

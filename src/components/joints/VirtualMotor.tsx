@@ -3,9 +3,15 @@ import { PowerIcon, VirtualIcon } from "../../utilits/getIcon";
 
 interface VirtualMotorProps {
   virtualMotor: JointST["virtual"];
+  degree: boolean;
+  setPoint: number;
 }
 
-export function VirtualMotor({ virtualMotor }: VirtualMotorProps) {
+export function VirtualMotor({
+  virtualMotor,
+  degree,
+  setPoint,
+}: VirtualMotorProps) {
   const isActive = virtualMotor.bPowerOnDone;
 
   return (
@@ -17,8 +23,6 @@ export function VirtualMotor({ virtualMotor }: VirtualMotorProps) {
         p-4
         transition-all
         duration-150
-        hover:border-gray-700
-        hover:shadow-sm
       "
     >
       {/* Header */}
@@ -59,6 +63,7 @@ export function VirtualMotor({ virtualMotor }: VirtualMotorProps) {
 
             <div
               className={`
+                flex flex-row
                 mt-0.5
                 text-[10px]
                 font-bold
@@ -67,12 +72,10 @@ export function VirtualMotor({ virtualMotor }: VirtualMotorProps) {
                 ${isActive ? "text-sky-600" : "text-slate-400"}
               `}
             >
-              Virtual
-            </div>
-            {/* Actual power status */}
-            <div className="flex items-center">
+              <span>Virtual</span>
               <PowerIcon on={virtualMotor.bPowerOnDone} />
             </div>
+            {/* Actual power status */}
           </div>
         </div>
       </div>
@@ -100,7 +103,8 @@ export function VirtualMotor({ virtualMotor }: VirtualMotorProps) {
             text-gray-800
           "
         >
-          {virtualMotor.rActualPosition.toFixed(1)}°
+          {virtualMotor.rActualPosition.toFixed(1)}
+          {degree ? "°" : ""}
         </div>
       </div>
 
@@ -108,7 +112,7 @@ export function VirtualMotor({ virtualMotor }: VirtualMotorProps) {
       <div className="my-4 border-t border-gray-100" />
 
       {/* Speed + Current */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="flex flex-wrap flex-row gap-2 justify-between">
         <div>
           <div
             className="
@@ -116,7 +120,7 @@ export function VirtualMotor({ virtualMotor }: VirtualMotorProps) {
               font-semibold
               uppercase
               tracking-[0.1em]
-              text-gray-700
+              text-gray-600
             "
           >
             Speed
@@ -128,10 +132,35 @@ export function VirtualMotor({ virtualMotor }: VirtualMotorProps) {
               text-xs
               font-semibold
               tabular-nums
-              text-gray-700
+              text-gray-600
             "
           >
-            {virtualMotor.rActualVelocity.toFixed(1)}
+            {virtualMotor.rActualVelocity.toFixed(4)}
+          </div>
+        </div>
+        <div>
+          <div
+            className="
+              text-[10px]
+              font-semibold
+              uppercase
+              text-gray-600
+            "
+          >
+            Set point
+          </div>
+
+          <div
+            className="
+              mt-1
+              text-xs
+              font-semibold
+              tabular-nums
+              text-gray-600
+              tracking-[0.1em]
+            "
+          >
+            {setPoint.toFixed(4)}
           </div>
         </div>
       </div>

@@ -13,82 +13,51 @@ const frontendPath = path.join(__dirname, "../dist");
 app.use(cors());
 app.use(express.json());
 app.use(express.static(frontendPath));
-/*
-|--------------------------------------------------------------------------
-| HTTP SERVER
-|--------------------------------------------------------------------------
-|
-| Express and WebSocket use the same server and port.
-|
-*/
 const httpServer = createServer(app);
-/*
-|--------------------------------------------------------------------------
-| WEBSOCKET SERVER
-|--------------------------------------------------------------------------
-|
-| React connects once to this WebSocket.
-|
-| The backend sends PLC updates to React whenever an ADS
-| subscription reports a change.
-|
-*/
 const wss = new WebSocketServer({
     server: httpServer,
     path: "/ws",
 });
-/*
-|--------------------------------------------------------------------------
-| PLC CLIENT
-|--------------------------------------------------------------------------
-|
-| The client is initially empty.
-| The frontend sends the real PLC configuration later.
-|
-*/
-let client = new Client({
-    targetAmsNetId: "127.0.0.1.1.1",
-    targetAdsPort: 851,
-    rawClient: false,
-});
-/*
-|--------------------------------------------------------------------------
-| PLC PATHS
-|--------------------------------------------------------------------------
-|
-| These are the three PLC structures that the frontend needs.
-|
-*/
-const axisPath = "gDevices.gJoints";
-const boardsPath = "gHl.AdsStat";
-const boardsCtrlPath = "gHl.AdsCtrl";
-const infoPath = "gHl.AdsDiagOut";
-/*
-|--------------------------------------------------------------------------
-| CONNECTION STATE
-|--------------------------------------------------------------------------
-*/
+// Uninitialized client reference
+let client = null;
+export const plcSubscriptions = {
+    axisSubscription: undefined,
+    boardsSubscription: undefined,
+    boardsCtrlSubscription: undefined,
+    infoSubscription: undefined,
+    ethercatSubscription: undefined,
+};
+export const plcPath = {
+    axisSubscription: {
+        path: "gDevices.gJoints",
+        event: "plc-joints",
+        dataKey: "joints",
+    },
+    boardsSubscription: {
+        path: "gHl.AdsStat",
+        event: "plc-sensors",
+        dataKey: "sensors",
+    },
+    boardsCtrlSubscription: {
+        path: "gHl.AdsCtrl",
+        event: "plc-control",
+        dataKey: "axisControl",
+    },
+    infoSubscription: {
+        path: "gHl.AdsDiagOut",
+        event: "plc-info",
+        dataKey: "info",
+    },
+    ethercatSubscription: {
+        path: "gHl.EthercatCtrl",
+        event: "plc-vir-setPoint",
+        dataKey: "ethercat",
+    },
+};
 let plcConnected = false;
-/*
-|--------------------------------------------------------------------------
-| SUBSCRIPTIONS
-|--------------------------------------------------------------------------
-|
-| We keep references to the subscriptions so that they can be
-| removed when connecting to another PLC.
-|
-*/
-let axisSubscription;
-let boardsSubscription;
-let boardsCtrlSubscription;
-let infoSubscription;
+let currentClientId = "";
 const subCycleTime = 1000;
-/*
-|--------------------------------------------------------------------------
-| SEND DATA TO FRONTEND
-|--------------------------------------------------------------------------
-|
-*/
+// -------------------Helpers-------------------------
 function sendToFrontend(type, data) {
     const message = JSON.stringify({
         type,
@@ -100,111 +69,36 @@ function sendToFrontend(type, data) {
         }
     });
 }
-app.get("/api/status", (_req, res) => {
-    res.json({
-        backend: true,
-        plcConnected,
-    });
-});
-/*
-|--------------------------------------------------------------------------
-| REMOVE OLD SUBSCRIPTIONS
-|--------------------------------------------------------------------------
-*/
-async function clearSubscriptions() {
-    try {
-        if (axisSubscription) {
-            await client.unsubscribe(axisSubscription);
-            axisSubscription = undefined;
-        }
-    }
-    catch (error) {
-        console.error("Axis unsubscribe error:", error);
-    }
-    try {
-        if (boardsSubscription) {
-            await client.unsubscribe(boardsSubscription);
-            boardsSubscription = undefined;
-        }
-    }
-    catch (error) {
-        console.error("Boards unsubscribe error:", error);
-    }
-    try {
-        if (boardsCtrlSubscription) {
-            await client.unsubscribe(boardsCtrlSubscription);
-            boardsCtrlSubscription = undefined;
-        }
-    }
-    catch (error) {
-        console.error("Boards control unsubscribe error:", error);
-    }
-    try {
-        if (infoSubscription) {
-            await client.unsubscribe(infoSubscription);
-            infoSubscription = undefined;
-        }
-    }
-    catch (error) {
-        console.error("info unsubscribe error:", error);
-    }
-}
 async function subscribeToPLCData() {
-    /*
-    |--------------------------------------------------------------------------
-    | JOINTS
-    |--------------------------------------------------------------------------
-    */
-    axisSubscription = await client.subscribe({
-        target: axisPath,
-        callback: (data) => {
-            console.log("PLC joints changed");
-            sendToFrontend("plc-joints", data.value);
-        },
-        cycleTime: subCycleTime,
-    });
-    /*
-    |--------------------------------------------------------------------------
-    | SENSORS
-    |--------------------------------------------------------------------------
-    */
-    boardsSubscription = await client.subscribe({
-        target: boardsPath,
-        callback: (data) => {
-            console.log("PLC sensors changed");
-            sendToFrontend("plc-sensors", data.value);
-        },
-        cycleTime: subCycleTime,
-    });
-    /*
-    |--------------------------------------------------------------------------
-    | CONTROL
-    |--------------------------------------------------------------------------
-    */
-    boardsCtrlSubscription = await client.subscribe({
-        target: boardsCtrlPath,
-        callback: (data) => {
-            sendToFrontend("plc-control", data.value);
-        },
-        cycleTime: subCycleTime,
-    });
-    infoSubscription = await client.subscribe({
-        target: infoPath,
-        callback: (data) => {
-            sendToFrontend("plc-info", data.value);
-        },
-        cycleTime: subCycleTime,
-    });
+    if (!client)
+        return;
+    for (const [key, entry] of Object.entries(plcPath)) {
+        plcSubscriptions[key] = await client.subscribe({
+            target: entry.path,
+            callback: (data) => sendToFrontend(entry.event, data.value),
+            cycleTime: subCycleTime,
+        });
+    }
     console.log("PLC subscriptions started");
 }
-/*
-|--------------------------------------------------------------------------
-| WEBSOCKET CONNECTION
-|--------------------------------------------------------------------------
-|
-| React opens this connection once.
-|
-*/
+async function clearSubscriptions() {
+    if (!client)
+        return;
+    for (const key of Object.keys(plcSubscriptions)) {
+        if (plcSubscriptions[key]) {
+            try {
+                await client.unsubscribe(plcSubscriptions[key]);
+            }
+            catch (error) {
+                console.error(`${key} unsubscribe error:`, error);
+            }
+            finally {
+                plcSubscriptions[key] = undefined;
+            }
+        }
+    }
+}
+// -------------------WebSockets-------------------------
 wss.on("connection", (ws) => {
     console.log("Frontend WebSocket connected");
     ws.on("close", () => {
@@ -214,50 +108,40 @@ wss.on("connection", (ws) => {
         console.error("WebSocket error:", error);
     });
 });
-/*
-|--------------------------------------------------------------------------
-| START CONNECTING PLC
-|--------------------------------------------------------------------------
-|
-*/
+// ----------------------Server endpoints----------------------
+app.get("/api/status", (_req, res) => {
+    res.json({
+        clientId: currentClientId,
+        backend: true,
+        plcConnected,
+    });
+});
+// ----------------------PLC Connection----------------------
 app.post("/api/StartConnectingPLC", async (req, res) => {
     try {
-        const { targetAmsNetId, targetAdsPort, routerAddress, routerTcpPort, localAmsNetId, localAdsPort, rawClient, } = req.body;
-        //
-        console.log(req.body);
-        /*
-        |--------------------------------------------------------------------------
-        | VALIDATE CONFIGURATION
-        |--------------------------------------------------------------------------
-        */
-        if (!targetAmsNetId ||
-            !targetAdsPort
-        // !routerAddress ||
-        // !routerTcpPort ||
-        // !localAmsNetId ||
-        // !localAdsPort
-        ) {
+        const { clientId, targetAmsNetId, targetAdsPort, routerAddress, routerTcpPort, localAmsNetId, localAdsPort, rawClient, } = req.body;
+        if (!targetAmsNetId || !targetAdsPort) {
             return res.status(400).json({
                 success: false,
                 error: "Invalid PLC connection configuration",
             });
         }
+        currentClientId = clientId;
+        // Clean up active subscriptions first
         await clearSubscriptions();
-        if (plcConnected) {
+        // Safely disconnect and release previous client instance
+        if (client) {
             try {
                 await client.disconnect();
             }
             catch (error) {
                 console.error("Previous PLC disconnect error:", error);
             }
+            client = null;
         }
         plcConnected = false;
-        /*
-        |--------------------------------------------------------------------------
-        | CREATE NEW ADS CLIENT
-        |--------------------------------------------------------------------------
-        */
-        client = new Client({
+        // Instantiate new fresh ADS client
+        const newClient = new Client({
             targetAmsNetId,
             targetAdsPort: Number(targetAdsPort),
             routerAddress: routerAddress || undefined,
@@ -266,12 +150,13 @@ app.post("/api/StartConnectingPLC", async (req, res) => {
             localAdsPort: localAdsPort ? Number(localAdsPort) : undefined,
             rawClient: rawClient ?? false,
         });
-        const connection = await client.connect();
+        // Establish socket connection
+        await newClient.connect();
+        // Assign instance after successful connection
+        client = newClient;
         plcConnected = true;
         console.log("Connected to PLC");
-        console.log("Target AMS:", connection.targetAmsNetId);
-        console.log("Local AMS:", connection.localAmsNetId);
-        console.log("Local ADS Port:", connection.localAdsPort);
+        // Subscribe to symbol handles
         await subscribeToPLCData();
         return res.json({
             success: true,
@@ -281,6 +166,13 @@ app.post("/api/StartConnectingPLC", async (req, res) => {
     catch (error) {
         plcConnected = false;
         await clearSubscriptions();
+        if (client) {
+            try {
+                await client.disconnect();
+            }
+            catch (_) { }
+            client = null;
+        }
         console.error("PLC connection error:", error);
         return res.status(503).json({
             success: false,
@@ -288,30 +180,23 @@ app.post("/api/StartConnectingPLC", async (req, res) => {
         });
     }
 });
-/*
-|--------------------------------------------------------------------------
-| WRITE TO PLC
-|--------------------------------------------------------------------------
-|
-*/
+//----------------------Write----------------------
 app.post("/api/write-plc", async (req, res) => {
     try {
-        if (!plcConnected) {
+        if (!plcConnected || !client) {
             return res.status(503).json({
                 success: false,
                 error: "PLC is not connected",
             });
         }
-        const { path, value } = req.body;
-        console.log("Write path:", path);
-        console.log("Write value:", value);
-        if (!path) {
+        const { path: varPath, value } = req.body;
+        if (!varPath) {
             return res.status(400).json({
                 success: false,
                 error: "PLC variable path is required",
             });
         }
-        const result = await client.writeValue(path, value);
+        const result = await client.writeValue(varPath, value);
         return res.json({
             success: true,
             data: result,
@@ -325,28 +210,25 @@ app.post("/api/write-plc", async (req, res) => {
         });
     }
 });
+//----------------------Read----------------------
 app.get("/api/read-plc", async (_req, res) => {
-    if (!plcConnected) {
+    if (!plcConnected || !client) {
         return res.status(503).json({
             success: false,
             error: "PLC not connected",
         });
     }
     try {
-        const [axisResult, boardsResult, boardsCtrlResult, infoResult] = await Promise.all([
-            client.readValue(axisPath),
-            client.readValue(boardsPath),
-            client.readValue(boardsCtrlPath),
-            client.readValue(infoPath),
-        ]);
+        const keys = Object.keys(plcPath);
+        const results = await Promise.all(keys.map((key) => client.readValue(plcPath[key].path)));
+        const data = {};
+        keys.forEach((key, index) => {
+            const targetDataKey = plcPath[key].dataKey;
+            data[targetDataKey] = results[index].value;
+        });
         return res.json({
             success: true,
-            data: {
-                joints: axisResult.value,
-                sensors: boardsResult.value,
-                axisControl: boardsCtrlResult.value,
-                info: infoResult.value,
-            },
+            data,
         });
     }
     catch (error) {
@@ -357,17 +239,12 @@ app.get("/api/read-plc", async (_req, res) => {
         });
     }
 });
-/*
-|--------------------------------------------------------------------------
-| START SERVER
-|--------------------------------------------------------------------------
-*/
+// Catch-all route
 app.get("/{*splat}", (_req, res) => {
     res.sendFile(path.join(frontendPath, "index.html"));
 });
 httpServer.listen(PORT, "0.0.0.0", () => {
     console.log(`Backend server running on port ${PORT}`);
     console.log(`HMI available at http://localhost:${PORT}`);
-    console.log(`LAN HMI available on port ${PORT}`);
     console.log(`WebSocket server running on port ${PORT}/ws`);
 });

@@ -8,6 +8,7 @@ interface MotorCardProps {
   motorNumber: 1 | 2;
   enableMotor: boolean;
   joint: PlcAxis;
+  degree: boolean;
   MotorAddressADS: string;
 }
 
@@ -15,6 +16,7 @@ export function MotorCard({
   motorNumber,
   enableMotor,
   joint,
+  degree,
   MotorAddressADS,
 }: MotorCardProps) {
   const [writing, setWriting] = useState(false);
@@ -151,6 +153,7 @@ export function MotorCard({
                 font-bold
                 uppercase
                 tracking-[0.12em]
+                whitespace-nowrap
 
                 ${enableMotor ? "text-emerald-600" : "text-slate-400"}
               `}
@@ -206,9 +209,11 @@ export function MotorCard({
             font-semibold
             tabular-nums
             text-gray-600
+            whitespace-nowrap
           "
         >
-          {joint.rActualPosition.toFixed(4)}°
+          {joint.rActualPosition.toFixed(4)}
+          {degree ? "°" : "m"}
         </div>
       </div>
 
@@ -216,7 +221,7 @@ export function MotorCard({
       <div className="my-4 border-t border-slate-100" />
 
       {/* Speed + Current */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="flex flex-wrap gap-3 justify-between">
         <div>
           <div
             className="
@@ -225,6 +230,7 @@ export function MotorCard({
               uppercase
               tracking-[0.1em]
               text-gray-600
+              whitespace-nowrap
             "
           >
             Speed
@@ -237,6 +243,7 @@ export function MotorCard({
               font-semibold
               tabular-nums
               text-gray-600
+              whitespace-nowrap
             "
           >
             {joint.rActualVelocity.toFixed(4)} °/s
@@ -251,6 +258,7 @@ export function MotorCard({
               uppercase
               tracking-[0.1em]
               text-gray-600
+              whitespace-nowrap
             "
           >
             Current
@@ -263,6 +271,7 @@ export function MotorCard({
               font-semibold
               tabular-nums
               text-gray-600
+              whitespace-nowrap
             "
           >
             {joint.rIq.toFixed(2)} A
