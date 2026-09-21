@@ -9,6 +9,8 @@ if (!fs.existsSync(DATA_DIR)) {
     recursive: true,
   });
 }
+console.log("SQLite DATA_DIR:", DATA_DIR);
+console.log("SQLite process.cwd():", process.cwd());
 
 function getDatabasePath(databaseName: string) {
   return path.join(DATA_DIR, databaseName);

@@ -41,6 +41,10 @@
       {
         "from": "backend-runtime/node_modules",
         "to": "node_modules"
+      },
+      {
+        "from": "backend-runtime/node_modules/better-sqlite3",
+        "to": "node_modules/better-sqlite3"
       }
     ]
   },

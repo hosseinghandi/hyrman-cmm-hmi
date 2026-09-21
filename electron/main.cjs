@@ -23,7 +23,6 @@ function startBackend() {
     cwd: process.resourcesPath,
     windowsHide: true,
 
-    // Run Electron executable as Node.js
     env: {
       ...process.env,
       ELECTRON_RUN_AS_NODE: "1",
