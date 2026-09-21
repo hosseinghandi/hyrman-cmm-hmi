@@ -5,6 +5,9 @@ import { WebSocketServer, WebSocket } from "ws";
 import { createServer } from "http";
 import path from "path";
 import { fileURLToPath } from "url";
+import { getConfig } from "./dataLogger/config.js";
+import { startTracking, removeTracking, getTrackingStatus, getHistory, } from "./dataLogger/dataLoggerService.js";
+import { initializeDataLogger, addDataLoggerAddress, removeDataLoggerAddress, startDataLogger, validateDataLoggerAddress, } from "./dataLogger/dataLoggerPolling.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const app = express();
@@ -57,6 +60,104 @@ export const plcPath = {
 let plcConnected = false;
 let currentClientId = "";
 const subCycleTime = 1000;
+// data base
+app.post("/api/data-logger/start-tracking", async (req, res) => {
+    try {
+        const { address } = req.body;
+        if (!address) {
+            return res.status(400).json({
+                success: false,
+                error: "ADS address is required",
+            });
+        }
+        /*
+         * Validate the ADS address BEFORE
+         * creating the tracking configuration.
+         */
+        await validateDataLoggerAddress(address);
+        const trackedAddress = startTracking(address);
+        addDataLoggerAddress(address);
+        return res.json({
+            success: true,
+            data: trackedAddress,
+        });
+    }
+    catch (error) {
+        console.error("Start tracking error:", error);
+        return res.status(400).json({
+            success: false,
+            error: error instanceof Error ? error.message : "Failed to start tracking",
+        });
+    }
+});
+// Remove tracking completely
+app.post("/api/data-logger/remove-tracking", (req, res) => {
+    try {
+        const { address } = req.body;
+        if (!address) {
+            return res.status(400).json({
+                success: false,
+                error: "ADS address is required",
+            });
+        }
+        removeDataLoggerAddress(address);
+        const removed = removeTracking(address);
+        if (!removed) {
+            return res.status(404).json({
+                success: false,
+                error: "Address is not being tracked",
+            });
+        }
+        return res.json({
+            success: true,
+            data: removed,
+        });
+    }
+    catch (error) {
+        console.error("Remove tracking error:", error);
+        return res.status(500).json({
+            success: false,
+            error: error instanceof Error ? error.message : "Failed to remove tracking",
+        });
+    }
+});
+// Get tracking status
+app.get("/api/data-logger/status", (_req, res) => {
+    try {
+        const config = getTrackingStatus();
+        return res.json({
+            success: true,
+            data: config,
+        });
+    }
+    catch (error) {
+        console.error("Data logger status error:", error);
+        return res.status(500).json({
+            success: false,
+            error: error instanceof Error
+                ? error.message
+                : "Failed to read data logger status",
+        });
+    }
+});
+// Get stored values for a tracked address
+app.get("/api/data-logger/samples/:id", (req, res) => {
+    try {
+        const { id } = req.params;
+        const samples = getHistory(id);
+        return res.json({
+            success: true,
+            data: samples,
+        });
+    }
+    catch (error) {
+        console.error("Data logger samples error:", error);
+        return res.status(500).json({
+            success: false,
+            error: error instanceof Error ? error.message : "Failed to read samples",
+        });
+    }
+});
 // -------------------Helpers-------------------------
 function sendToFrontend(type, data) {
     const message = JSON.stringify({
@@ -156,7 +257,14 @@ app.post("/api/StartConnectingPLC", async (req, res) => {
         client = newClient;
         plcConnected = true;
         console.log("Connected to PLC");
-        // Subscribe to symbol handles
+        initializeDataLogger(client, sendToFrontend);
+        const config = getConfig();
+        for (const tracked of config.addresses) {
+            if (tracked.enabled) {
+                addDataLoggerAddress(tracked.address);
+            }
+        }
+        void startDataLogger();
         await subscribeToPLCData();
         return res.json({
             success: true,

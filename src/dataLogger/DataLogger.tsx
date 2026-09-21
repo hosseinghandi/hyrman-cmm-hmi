@@ -1,5 +1,6 @@
 import { useDataLogger } from "../hooks/useDataLogger";
 
+import DataLoggerErrorDialog from "./DataLoggerErrorDialog";
 import TrackedAddresses from "./TrackedAddresses";
 import TrackingStats from "./TrackingStats";
 import HistoryChart from "./HistoryChart";
@@ -12,102 +13,104 @@ const DataLogger = () => {
     selectedAddress,
     samples,
     stats,
+    loading,
+    error,
     selectAddress,
+    addTracking,
+    removeTracking,
+    clearError,
   } = useDataLogger();
 
   return (
-    <div className="mx-4 mt-4 flex min-h-[calc(100vh-10rem)] gap-3">
+    <div className="flex h-[calc(100vh-8rem)] min-h-0 gap-3 overflow-hidden">
       {/* LEFT */}
       <TrackedAddresses
         addresses={addresses}
         selectedId={selectedId}
         onSelect={selectAddress}
+        onAdd={addTracking}
+        onRemove={removeTracking}
       />
 
       {/* RIGHT */}
-      <main className="flex min-w-0 flex-1 flex-col gap-3">
-        {selectedAddress && (
-          <>
-            {/* TOP PANEL */}
-            <section className="overflow-hidden rounded-lg border border-[#D7DDE2] bg-[#F9FAFA]">
-              {/* ADDRESS HEADER */}
-              <div className="flex h-[62px] items-center justify-between border-b border-[#D7DDE2] px-4">
-                <div className="flex min-w-0 items-center gap-3">
-                  <div
-                    className="
-                      flex h-9 w-9 shrink-0
-                      items-center justify-center
-                      rounded-full bg-[#EEF2F5]
-                      text-[#344454]
-                    "
-                  >
-                    ◇
-                  </div>
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+        {loading && (
+          <section className="rounded-lg border border-[#D7DDE2] bg-[#F9FAFA] p-6">
+            <p className="text-sm text-[#748292]">Loading data logger...</p>
+          </section>
+        )}
 
+        {!loading && !selectedAddress && (
+          <section className="flex flex-1 items-center justify-center rounded-lg border border-[#D7DDE2] bg-[#F9FAFA]">
+            <div className="text-center">
+              <p className="text-sm font-medium text-[#526577]">
+                No tracked addresses
+              </p>
+
+              <p className="mt-1 text-xs text-[#8A99A8]">
+                Enter an ADS address and click Add to start tracking.
+              </p>
+            </div>
+          </section>
+        )}
+
+        {!loading && selectedAddress && (
+          <div className="flex min-h-0 flex-1 flex-col gap-3">
+            {/* GRAPH - 50% */}
+            <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[#D7DDE2] bg-[#F9FAFA]">
+              {/* HEADER */}
+              <div className="flex min-h-[62px] shrink-0 items-center justify-between border-b border-[#D7DDE2] px-4 py-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-3">
                       <h1 className="truncate text-[16px] font-semibold text-[#17202B]">
                         {selectedAddress.address}
                       </h1>
 
-                      <div className="flex items-center gap-2">
-                        <span className="h-2 w-2 rounded-full bg-[#45C9A8]" />
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span
+                          className={`h-2 w-2 rounded-full ${
+                            selectedAddress.enabled
+                              ? "bg-[#45C9A8]"
+                              : "bg-gray-400"
+                          }`}
+                        />
 
-                        <span className="text-xs text-[#4D9A86]">Tracking</span>
+                        <span
+                          className={`text-xs ${
+                            selectedAddress.enabled
+                              ? "text-[#4D9A86]"
+                              : "text-gray-500"
+                          }`}
+                        >
+                          {selectedAddress.enabled ? "Tracking" : "Disabled"}
+                        </span>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* TIME RANGE */}
-                <div className="flex shrink-0 items-center gap-1">
-                  {["1 min", "5 min", "1 hour", "1 day"].map((range, index) => (
-                    <button
-                      key={range}
-                      type="button"
-                      className={`
-                          h-9 rounded-lg border px-4 text-xs font-medium
-                          ${
-                            index === 0
-                              ? "border-[#14C89B] bg-[#14C89B] text-white"
-                              : "border-[#D7DDE2] bg-white text-[#526577] hover:bg-gray-50"
-                          }
-                        `}
-                    >
-                      {range}
-                    </button>
-                  ))}
-
-                  <button
-                    type="button"
-                    className="
-                      ml-3 flex h-9 w-9
-                      items-center justify-center
-                      rounded-lg
-                      text-lg text-[#526577]
-                      hover:bg-gray-100
-                    "
-                  >
-                    ↻
-                  </button>
+                <div className="shrink-0">
+                  <TrackingStats stats={stats} />
                 </div>
               </div>
 
-              {/* CONTENT */}
-              <div className="space-y-3 p-4">
-                {/* STATS */}
-                <TrackingStats stats={stats} />
-
-                {/* CHART */}
+              {/* GRAPH */}
+              <div className="min-h-0 flex-1 p-4">
                 <HistoryChart samples={samples} />
               </div>
             </section>
 
-            {/* RECENT SAMPLES */}
-            <RecentSamples samples={samples} />
-          </>
+            {/* RECENT SAMPLES - 50% */}
+            <div className="min-h-0 flex-1 overflow-hidden">
+              <RecentSamples samples={samples} />
+            </div>
+          </div>
         )}
       </main>
+
+      {/* ERROR DIALOG */}
+      {error && <DataLoggerErrorDialog error={error} onOk={clearError} />}
     </div>
   );
 };
