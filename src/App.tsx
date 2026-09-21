@@ -7,6 +7,9 @@ import { usePLCTags } from "./hooks/usePLCTags";
 import { useClientsStorage } from "./hooks/useClientsStorage";
 import { useCheckConnection } from "./hooks/useCheckConnection";
 
+import type { AppPage } from "../src/components/layout/Header";
+import DataLogger from "./dataLogger/DataLogger";
+
 function App() {
   const [registerClientOpen, setRegisterClientOpen] = useState(false);
   const [resetErrorOpen, setResetErrorOpen] = useState(false);
@@ -16,6 +19,8 @@ function App() {
     useClientsStorage();
 
   const { backendRunning, checked, plcConnected } = useCheckConnection();
+
+  const [currentPage, setCurrentPage] = useState<AppPage>("axis-control");
 
   useEffect(() => {
     if (!loaded || !checked) {
@@ -82,6 +87,8 @@ function App() {
         clients={clients}
         selectedClientId={selectedClientId}
         connected={machine.connected}
+        currentPage={currentPage}
+        onNavigate={setCurrentPage}
         onRegisterClient={() => setRegisterClientOpen(true)}
         onResetError={() => setResetErrorOpen(true)}
       />
@@ -152,14 +159,15 @@ function App() {
           <div className="fixed inset-0 flex items-center justify-center">
             <div className="h-10 w-10 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600" />
           </div>
-        ) : (
-          /*
+        ) : /*
         |--------------------------------------------------------------------------
         | PLC DATA AVAILABLE
         |--------------------------------------------------------------------------
         */
-
+        currentPage === "axis-control" ? (
           <JointGrid PLCData={machine.plcData} />
+        ) : (
+          <DataLogger />
         )}
       </main>
 
