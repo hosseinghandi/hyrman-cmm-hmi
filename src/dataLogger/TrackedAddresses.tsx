@@ -1,14 +1,23 @@
 import { useState } from "react";
 
 import type { TrackedAddress } from "../types/dataLogger";
+import type { TrackingStats as TrackingStatsType } from "../types/dataLogger";
+
 import { TrashBin } from "../utilits/getIcon";
+import TrackingStats from "./TrackingStats";
 
 interface TrackedAddressesProps {
   addresses: TrackedAddress[];
   selectedId: string | null;
+
   onSelect: (id: string) => void;
   onAdd: (address: string) => Promise<void>;
   onRemove: (address: string) => Promise<void>;
+
+  stats: TrackingStatsType | null;
+
+  groupAddressIds: string[];
+  onGroupPresentationChange: (ids: string[]) => void;
 }
 
 const TrackedAddresses = ({
@@ -17,11 +26,62 @@ const TrackedAddresses = ({
   onSelect,
   onAdd,
   onRemove,
+  stats,
+  groupAddressIds,
+  onGroupPresentationChange,
 }: TrackedAddressesProps) => {
   const [addressInput, setAddressInput] = useState("");
+
+  const [groupDialogOpen, setGroupDialogOpen] = useState(false);
+
+  const [pendingGroupIds, setPendingGroupIds] =
+    useState<string[]>(groupAddressIds);
   const [adding, setAdding] = useState(false);
+
   const [removingAddress, setRemovingAddress] = useState<string | null>(null);
+
   const [confirmAddress, setConfirmAddress] = useState<string | null>(null);
+
+  const handleOpenGroupDialog = () => {
+    setPendingGroupIds(groupAddressIds);
+    setGroupDialogOpen(true);
+  };
+
+  const handleCloseGroupDialog = () => {
+    setGroupDialogOpen(false);
+  };
+
+  const handleToggleGroupAddress = (id: string) => {
+    setPendingGroupIds((current) => {
+      if (current.includes(id)) {
+        return current.filter((item) => item !== id);
+      }
+
+      return [...current, id];
+    });
+  };
+
+  const handleApplyGroup = () => {
+    onGroupPresentationChange(pendingGroupIds);
+    setGroupDialogOpen(false);
+  };
+
+  const handleToggleAllGroupAddresses = () => {
+    setPendingGroupIds((current) => {
+      const allSelected =
+        addresses.length > 0 &&
+        addresses.every((address) => current.includes(address.id));
+
+      if (allSelected) {
+        return [];
+      }
+
+      return addresses.map((address) => address.id);
+    });
+  };
+  // --------------------------------------------------
+  // ADD
+  // --------------------------------------------------
 
   const handleAdd = async () => {
     const address = addressInput.trim();
@@ -42,6 +102,10 @@ const TrackedAddresses = ({
       setAdding(false);
     }
   };
+
+  // --------------------------------------------------
+  // REMOVE
+  // --------------------------------------------------
 
   const handleRemoveClick = (
     event: React.MouseEvent<HTMLButtonElement>,
@@ -84,6 +148,10 @@ const TrackedAddresses = ({
     setConfirmAddress(null);
   };
 
+  // --------------------------------------------------
+  // RENDER
+  // --------------------------------------------------
+
   return (
     <aside
       className="
@@ -100,26 +168,237 @@ const TrackedAddresses = ({
         bg-[#F9FAFA]
       "
     >
+      {/* -------------------------------------------- */}
       {/* HEADER */}
+      {/* -------------------------------------------- */}
+
       <div className="shrink-0 px-4 pb-3 pt-5">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-[16px] font-semibold text-[#17202B]">
-            Tracked Addresses
-          </h2>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h2 className="text-[16px] font-semibold text-[#17202B]">
+              Tracked Addresses
+            </h2>
 
-          <div className="flex w-fit items-center gap-1">
-            <span className="flex min-w-6 items-center justify-center rounded-full bg-[#EEF1F4] text-xs font-medium text-gray-500">
-              Tracking Elements:
-            </span>
+            <div className="flex w-fit items-center gap-1">
+              <span className="flex min-w-6 items-center justify-center rounded-full bg-[#EEF1F4] px-2 text-xs font-medium text-gray-500">
+                Tracking Elements:
+              </span>
 
-            <span className="flex min-w-6 items-center justify-center rounded-full bg-[#EEF1F4] px-2 text-xs font-medium text-gray-500">
-              {addresses.length}
-            </span>
+              <span className="flex min-w-6 items-center justify-center rounded-full bg-[#EEF1F4] px-2 text-xs font-medium text-gray-500">
+                {addresses.length}
+              </span>
+            </div>
           </div>
+          {groupAddressIds.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => onGroupPresentationChange([])}
+              className="
+            flex
+            h-10
+            shrink-0
+            items-center
+            gap-2
+            rounded-lg
+            bg-[#14C89B]
+            px-4
+            text-sm
+            font-medium
+            text-white
+            shadow-sm
+            transition-colors
+            hover:bg-[#10B78D]
+            disabled:cursor-not-allowed
+            disabled:opacity-50
+          "
+            >
+              Close group presentation
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleOpenGroupDialog}
+              disabled={addresses.length === 0}
+              className="
+            flex
+            h-10
+            shrink-0
+            items-center
+            gap-2
+            rounded-lg
+            bg-[#14C89B]
+            px-4
+            text-sm
+            font-medium
+            text-white
+            shadow-sm
+            transition-colors
+            hover:bg-[#10B78D]
+            disabled:cursor-not-allowed
+            disabled:opacity-50
+          "
+            >
+              Group presentation
+            </button>
+          )}
         </div>
       </div>
 
+      {groupDialogOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/10 px-4">
+          <div
+            className="
+        flex
+        max-h-[80vh]
+        w-full
+        max-w-[460px]
+        flex-col
+        rounded-lg
+        border
+        border-[#D7DDE2]
+        bg-white
+        shadow-xl
+      "
+          >
+            {/* HEADER */}
+            <div className="shrink-0 border-b border-[#D7DDE2] px-5 py-4">
+              <h2 className="text-[15px] font-medium text-[#17202B]">
+                Group presentation
+              </h2>
+
+              <p className="mt-1 text-xs leading-5 text-[#748292]">
+                Select the addresses you want to display together in the history
+                chart.
+              </p>
+            </div>
+
+            {/* ADDRESS LIST */}
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+              <label
+                className={`
+      mb-3 flex cursor-pointer items-center gap-3
+      rounded-lg border px-3 py-3
+      transition-colors
+      ${
+        addresses.length > 0 &&
+        addresses.every((address) => pendingGroupIds.includes(address.id))
+          ? "border-[#A9E8D7] bg-[#F0FBF8]"
+          : "border-[#D7DDE2] bg-white hover:bg-[#F8FAFA]"
+      }
+    `}
+              >
+                <input
+                  type="checkbox"
+                  checked={
+                    addresses.length > 0 &&
+                    addresses.every((address) =>
+                      pendingGroupIds.includes(address.id),
+                    )
+                  }
+                  onChange={handleToggleAllGroupAddresses}
+                  className="h-4 w-4 accent-[#14C89B]"
+                />
+
+                <span className="flex-1 text-sm font-semibold text-[#17202B]">
+                  Select all
+                </span>
+
+                <span className="text-xs text-[#748292]">
+                  {pendingGroupIds.length}/{addresses.length}
+                </span>
+              </label>
+              <div className="space-y-2">
+                {addresses.map((address) => {
+                  const checked = pendingGroupIds.includes(address.id);
+
+                  return (
+                    <label
+                      key={address.id}
+                      className={`
+                  flex
+                  cursor-pointer
+                  items-center
+                  gap-3
+                  rounded-lg
+                  border
+                  px-3
+                  py-3
+                  transition-colors
+                  ${
+                    checked
+                      ? "border-[#A9E8D7] bg-[#F0FBF8]"
+                      : "border-[#D7DDE2] bg-white hover:bg-[#F8FAFA]"
+                  }
+                `}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => handleToggleGroupAddress(address.id)}
+                        className="h-4 w-4 accent-[#14C89B]"
+                      />
+
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#17202B]">
+                        {address.address}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* FOOTER */}
+            <div className="flex shrink-0 items-center justify-between border-t border-[#D7DDE2] px-5 py-4">
+              <span className="text-xs text-[#748292]">
+                {pendingGroupIds.length} selected
+              </span>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleCloseGroupDialog}
+                  className="
+              h-9
+              rounded-lg
+              border
+              border-[#D7DDE2]
+              bg-white
+              px-4
+              text-sm
+              font-medium
+              text-[#526577]
+              hover:bg-[#F5F7F8]
+            "
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleApplyGroup}
+                  className="
+              h-9
+              rounded-lg
+              bg-[#14C89B]
+              px-4
+              text-sm
+              font-medium
+              text-white
+              hover:bg-[#10B78D]
+            "
+                >
+                  Apply
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* -------------------------------------------- */}
       {/* SEARCH / ADD */}
+      {/* -------------------------------------------- */}
+
       <div className="flex shrink-0 gap-2 px-4 pb-3">
         <div className="relative min-w-0 flex-1">
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-lg text-gray-400">
@@ -183,7 +462,10 @@ const TrackedAddresses = ({
         </button>
       </div>
 
+      {/* -------------------------------------------- */}
       {/* ADDRESS LIST */}
+      {/* -------------------------------------------- */}
+
       <div
         className="
           min-h-0
@@ -197,6 +479,7 @@ const TrackedAddresses = ({
         <div className="space-y-3">
           {addresses.map((address) => {
             const selected = address.id === selectedId;
+
             const removing = removingAddress === address.address;
 
             return (
@@ -216,8 +499,11 @@ const TrackedAddresses = ({
                   }
                 `}
               >
-                {/* ADDRESS */}
-                <div className="flex min-w-0 items-start gap-3">
+                {/* ---------------------------------- */}
+                {/* ADDRESS HEADER */}
+                {/* ---------------------------------- */}
+
+                <div className="flex min-w-0 items-end gap-3">
                   {/* DELETE */}
                   <div className="flex shrink-0 items-center justify-center pt-1">
                     <button
@@ -241,7 +527,7 @@ const TrackedAddresses = ({
                     </button>
                   </div>
 
-                  {/* ADDRESS CONTENT */}
+                  {/* ADDRESS */}
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-start justify-between gap-2">
                       <p className="min-w-0 truncate text-sm font-semibold text-[#17202B]">
@@ -263,28 +549,24 @@ const TrackedAddresses = ({
                         ›
                       </span>
                     </div>
-
-                    {/* TRACKING STATUS */}
-                    <div className="mt-1 flex items-center gap-2">
-                      <span
-                        className={`h-2 w-2 shrink-0 rounded-full ${
-                          address.enabled ? "bg-[#45C9A8]" : "bg-gray-400"
-                        }`}
-                      />
-
-                      <span className="text-xs text-[#668071]">
-                        {address.enabled ? "Tracking" : "Disabled"}
-                      </span>
-                    </div>
                   </div>
                 </div>
+
+                {/* ---------------------------------- */}
+                {/* SELECTED ADDRESS STATS */}
+                {/* ---------------------------------- */}
+
+                {selected && stats !== null && <TrackingStats stats={stats} />}
               </div>
             );
           })}
         </div>
       </div>
 
+      {/* -------------------------------------------- */}
       {/* REMOVE CONFIRMATION */}
+      {/* -------------------------------------------- */}
+
       {confirmAddress && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/10 px-4">
           <div

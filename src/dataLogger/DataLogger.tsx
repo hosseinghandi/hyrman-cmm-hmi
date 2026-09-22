@@ -1,17 +1,21 @@
+import { useState } from "react";
+
 import { useDataLogger } from "../hooks/useDataLogger";
 
 import DataLoggerErrorDialog from "./DataLoggerErrorDialog";
-import TrackedAddresses from "./TrackedAddresses";
-import TrackingStats from "./TrackingStats";
 import HistoryChart from "./HistoryChart";
 import RecentSamples from "./RecentSamples";
+import TrackedAddresses from "./TrackedAddresses";
 
 const DataLogger = () => {
+  const [groupAddressIds, setGroupAddressIds] = useState<string[]>([]);
+
   const {
     addresses,
     selectedId,
     selectedAddress,
     samples,
+    samplesByAddress,
     stats,
     loading,
     error,
@@ -19,7 +23,11 @@ const DataLogger = () => {
     addTracking,
     removeTracking,
     clearError,
-  } = useDataLogger();
+  } = useDataLogger(groupAddressIds);
+
+  const handleGroupPresentationChange = (ids: string[]) => {
+    setGroupAddressIds(ids);
+  };
 
   return (
     <div className="flex h-[calc(100vh-8rem)] min-h-0 gap-3 overflow-hidden">
@@ -30,6 +38,9 @@ const DataLogger = () => {
         onSelect={selectAddress}
         onAdd={addTracking}
         onRemove={removeTracking}
+        stats={stats}
+        groupAddressIds={groupAddressIds}
+        onGroupPresentationChange={handleGroupPresentationChange}
       />
 
       {/* RIGHT */}
@@ -56,7 +67,7 @@ const DataLogger = () => {
 
         {!loading && selectedAddress && (
           <div className="flex min-h-0 flex-1 flex-col gap-3">
-            {/* GRAPH - 50% */}
+            {/* GRAPH */}
             <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[#D7DDE2] bg-[#F9FAFA]">
               {/* HEADER */}
               <div className="flex min-h-[62px] shrink-0 items-center justify-between border-b border-[#D7DDE2] px-4 py-3">
@@ -89,22 +100,24 @@ const DataLogger = () => {
                     </div>
                   </div>
                 </div>
-
-                <div className="shrink-0">
-                  <TrackingStats stats={stats} />
-                </div>
               </div>
 
               {/* GRAPH */}
               <div className="min-h-0 flex-1 p-4">
-                <HistoryChart samples={samples} />
+                <HistoryChart
+                  samples={samples}
+                  samplesByAddress={samplesByAddress}
+                  addresses={addresses}
+                />
               </div>
             </section>
 
-            {/* RECENT SAMPLES - 50% */}
-            <div className="min-h-0 flex-1 overflow-hidden">
-              <RecentSamples samples={samples} />
-            </div>
+            {/* RECENT SAMPLES */}
+            {groupAddressIds.length === 0 && (
+              <div className="min-h-0 flex-1 overflow-hidden">
+                <RecentSamples samples={samples} />
+              </div>
+            )}
           </div>
         )}
       </main>

@@ -101,10 +101,6 @@ app.post("/api/data-logger/start-tracking", async (req, res) => {
       });
     }
 
-    /*
-     * Validate the ADS address BEFORE
-     * creating the tracking configuration.
-     */
     await validateDataLoggerAddress(address);
 
     const trackedAddress = startTracking(address);
@@ -269,9 +265,9 @@ wss.on("connection", (ws) => {
 // ----------------------Server endpoints----------------------
 app.get("/api/status", (_req, res) => {
   res.json({
-    clientId: currentClientId,
     backend: true,
     plcConnected,
+    isLocal: client?.connection.isLocal,
   });
 });
 

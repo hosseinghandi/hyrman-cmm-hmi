@@ -1,114 +1,563 @@
-import type { HistorySample } from "../types/dataLogger";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import type { HistorySample, TrackedAddress } from "../types/dataLogger";
 
 interface HistoryChartProps {
   samples: HistorySample[];
+  samplesByAddress?: Record<string, HistorySample[]>;
+  addresses?: TrackedAddress[];
 }
 
-const HistoryChart = ({ samples }: HistoryChartProps) => {
+interface ChartSeries {
+  id: string;
+  address: string;
+  samples: HistorySample[];
+  orderedSamples: HistorySample[];
+  actualMin: number;
+  actualMax: number;
+  average: number;
+  color: string;
+}
+
+const COLORS = [
+  "#16C69A",
+  "#3B82F6",
+  "#F59E0B",
+  "#8B5CF6",
+  "#EF4444",
+  "#06B6D4",
+  "#EC4899",
+  "#84CC16",
+];
+
+const HistoryChart = ({
+  samples,
+  samplesByAddress = {},
+  addresses = [],
+}: HistoryChartProps) => {
   const width = 1000;
   const height = 230;
 
-  const minValue = 20;
-  const maxValue = 60;
+  const groupIds = Object.keys(samplesByAddress);
+  const isGroupPresentation = groupIds.length > 0;
 
-  const points = samples.map((sample, index) => {
+  const [selectedSeriesId, setSelectedSeriesId] = useState<string | null>(null);
+
+  const fixedXAxisSamples = useRef<HistorySample[]>([]);
+  const firstSampleIdRef = useRef<number | null>(null);
+
+  const formatValue = (value: number) => {
+    if (!Number.isFinite(value)) {
+      return "0";
+    }
+
+    if (Math.abs(value) >= 1000) {
+      return value.toLocaleString("it-IT", {
+        maximumFractionDigits: 1,
+      });
+    }
+
+    return value.toFixed(1);
+  };
+
+  const getLeftAxisWidth = (values: number[]) => {
+    const longestLabel = values.reduce((longest, value) => {
+      const label = formatValue(value);
+
+      return label.length > longest.length ? label : longest;
+    }, "");
+
+    return Math.max(48, longestLabel.length * 7 + 12);
+  };
+
+  const formatTime = (timestamp: string) =>
+    new Date(timestamp).toLocaleTimeString("it-IT", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+      timeZone: "Europe/Rome",
+    });
+
+  const getAddressName = (id: string) =>
+    addresses.find((address) => address.id === id)?.address ?? id;
+
+  /*
+   * GROUP SERIES
+   */
+  const groupSeries = useMemo<ChartSeries[]>(() => {
+    if (!isGroupPresentation) {
+      return [];
+    }
+
+    return groupIds
+      .map((id, index) => {
+        const seriesSamples = samplesByAddress[id] ?? [];
+
+        const orderedSamples = [...seriesSamples].sort((a, b) => a.id - b.id);
+
+        const values = orderedSamples.map((sample) => sample.value);
+
+        const actualMin = 0;
+
+        const actualMax =
+          values.length > 0
+            ? Math.max(...values) > 1
+              ? Math.max(...values) + Math.max(...values) / 2
+              : Math.max(...values)
+            : 1;
+
+        const average =
+          values.length > 0
+            ? values.reduce((sum, value) => sum + value, 0) / values.length
+            : 0;
+
+        return {
+          id,
+          address: getAddressName(id),
+          samples: seriesSamples,
+          orderedSamples,
+          actualMin,
+          actualMax,
+          average,
+          color: COLORS[index % COLORS.length],
+        };
+      })
+      .filter((item) => item.samples.length > 0);
+  }, [groupIds, samplesByAddress, addresses, isGroupPresentation]);
+
+  /*
+   * FIRST GROUP ITEM IS SELECTED BY DEFAULT
+   */
+  useEffect(() => {
+    if (!isGroupPresentation || groupSeries.length === 0) {
+      setSelectedSeriesId(null);
+      return;
+    }
+
+    setSelectedSeriesId((current) => {
+      const stillExists = groupSeries.some((item) => item.id === current);
+
+      if (stillExists) {
+        return current;
+      }
+
+      return groupSeries[0].id;
+    });
+  }, [isGroupPresentation, groupSeries]);
+
+  const selectedSeries =
+    groupSeries.find((item) => item.id === selectedSeriesId) ?? groupSeries[0];
+
+  /*
+   * SINGLE ADDRESS SAMPLES
+   */
+  const orderedSamples = useMemo(
+    () => [...samples].sort((a, b) => a.id - b.id),
+    [samples],
+  );
+
+  /*
+   * KEEP SINGLE-ADDRESS X AXIS STABLE
+   */
+  useEffect(() => {
+    if (isGroupPresentation) {
+      return;
+    }
+
+    if (orderedSamples.length === 0) {
+      fixedXAxisSamples.current = [];
+      firstSampleIdRef.current = null;
+      return;
+    }
+
+    const firstSample = orderedSamples[0];
+
+    if (firstSampleIdRef.current !== firstSample.id) {
+      firstSampleIdRef.current = firstSample.id;
+
+      const numberOfLabels = Math.min(7, orderedSamples.length);
+
+      if (numberOfLabels === 1) {
+        fixedXAxisSamples.current = [orderedSamples[0]];
+        return;
+      }
+
+      const historicalLabelCount = numberOfLabels - 1;
+
+      const historicalLabels = Array.from(
+        { length: historicalLabelCount },
+        (_, index) => {
+          const sampleIndex = Math.round(
+            (index / (historicalLabelCount - 1)) * (orderedSamples.length - 1),
+          );
+
+          return orderedSamples[sampleIndex];
+        },
+      );
+
+      fixedXAxisSamples.current = historicalLabels;
+    }
+  }, [orderedSamples, isGroupPresentation]);
+
+  /*
+   * SINGLE ADDRESS Y AXIS
+   */
+  const singleValues = orderedSamples.map((sample) => sample.value);
+
+  const singleActualMin =
+    singleValues.length > 0 ? Math.min(...singleValues) : 0;
+
+  const singleActualMax =
+    singleValues.length > 0 ? Math.max(...singleValues) : 1;
+
+  const singleValueRange = singleActualMax - singleActualMin;
+
+  const singleMargin =
+    singleValueRange === 0
+      ? Math.max(Math.abs(singleActualMin) * 0.05, 1)
+      : singleValueRange * 0.05;
+
+  const singleMinValue = singleActualMin - singleMargin;
+
+  const singleMaxValue = singleActualMax + singleMargin;
+
+  /*
+   * SELECTED GROUP SERIES CONTROLS THE LEFT Y AXIS
+   */
+  const groupMinValue = selectedSeries?.actualMin ?? 0;
+
+  const groupMaxValue = selectedSeries?.actualMax ?? 1;
+
+  const groupValueRange = groupMaxValue - groupMinValue;
+
+  const groupMargin =
+    groupValueRange === 0
+      ? Math.max(Math.abs(groupMinValue) * 0.05, 1)
+      : groupValueRange * 0.05;
+
+  const groupChartMin = groupMinValue - groupMargin;
+
+  const groupChartMax = groupMaxValue + groupMargin;
+
+  /*
+   * SINGLE ADDRESS POINTS
+   */
+  const singlePoints = orderedSamples.map((sample, index) => {
     const x =
-      samples.length === 1 ? width / 2 : (index / (samples.length - 1)) * width;
+      orderedSamples.length === 1
+        ? width / 2
+        : (index / (orderedSamples.length - 1)) * width;
 
     const y =
-      height - ((sample.value - minValue) / (maxValue - minValue)) * height;
+      height -
+      ((sample.value - singleMinValue) / (singleMaxValue - singleMinValue)) *
+        height;
 
     return `${x},${y}`;
   });
 
-  const line = points.join(" ");
+  const singleLine = singlePoints.join(" ");
 
-  const area = `
-    0,${height}
-    ${line}
-    ${width},${height}
-  `;
+  const singleArea =
+    orderedSamples.length > 0
+      ? `0,${height} ${singleLine} ${width},${height}`
+      : "";
+
+  /*
+   * GROUP LINE POINTS
+   *
+   * Every line still uses its own scale internally.
+   * The selected line's scale is displayed on the
+   * left axis.
+   */
+  const getGroupPoints = (item: ChartSeries) => {
+    const range = item.actualMax - item.actualMin;
+
+    const margin =
+      range === 0 ? Math.max(Math.abs(item.actualMin) * 0.05, 1) : range * 0.05;
+
+    const minValue = item.actualMin - margin;
+
+    const maxValue = item.actualMax + margin;
+
+    return item.orderedSamples
+      .map((sample, index) => {
+        const x =
+          item.orderedSamples.length === 1
+            ? width / 2
+            : (index / (item.orderedSamples.length - 1)) * width;
+
+        const y =
+          height - ((sample.value - minValue) / (maxValue - minValue)) * height;
+
+        return `${x},${y}`;
+      })
+      .join(" ");
+  };
+
+  /*
+   * X AXIS
+   */
+  const xAxisSamples = (() => {
+    if (isGroupPresentation) {
+      if (!selectedSeries || selectedSeries.orderedSamples.length === 0) {
+        return [];
+      }
+
+      const selectedSamples = selectedSeries.orderedSamples;
+
+      if (selectedSamples.length === 1) {
+        return [selectedSamples[0]];
+      }
+
+      const numberOfLabels = Math.min(7, selectedSamples.length);
+
+      return Array.from({ length: numberOfLabels }, (_, index) => {
+        const sampleIndex = Math.round(
+          (index / (numberOfLabels - 1)) * (selectedSamples.length - 1),
+        );
+
+        return selectedSamples[sampleIndex];
+      });
+    }
+
+    if (orderedSamples.length === 0) {
+      return [];
+    }
+
+    if (orderedSamples.length === 1) {
+      return [orderedSamples[0]];
+    }
+
+    const historicalLabels = fixedXAxisSamples.current;
+
+    if (historicalLabels.length === 0) {
+      return [];
+    }
+
+    return [...historicalLabels, orderedSamples[orderedSamples.length - 1]];
+  })();
+
+  /*
+   * LEFT Y AXIS GRID VALUES
+   *
+   * Group mode:
+   * these values always belong to the
+   * currently selected series.
+   */
+  const singleGridValues = [
+    singleMaxValue,
+    singleActualMin + (singleActualMax - singleActualMin) * 0.8,
+    singleActualMin + (singleActualMax - singleActualMin) * 0.6,
+    singleActualMin + (singleActualMax - singleActualMin) * 0.4,
+    singleActualMin + (singleActualMax - singleActualMin) * 0.2,
+    singleMinValue,
+  ];
+
+  const groupGridValues = [
+    groupChartMax,
+    groupMinValue + (groupMaxValue - groupMinValue) * 0.8,
+    groupMinValue + (groupMaxValue - groupMinValue) * 0.6,
+    groupMinValue + (groupMaxValue - groupMinValue) * 0.4,
+    groupMinValue + (groupMaxValue - groupMinValue) * 0.2,
+    groupChartMin,
+  ];
+
+  const leftAxisValues = isGroupPresentation
+    ? groupGridValues
+    : singleGridValues;
+
+  const leftAxisWidth = getLeftAxisWidth(leftAxisValues);
+  /*
+   * OPACITY
+   */
+  const getSeriesOpacity = (id: string) =>
+    !isGroupPresentation ? 1 : selectedSeriesId === id ? 1 : 0.28;
 
   return (
     <div className="rounded-lg border border-[#D7DDE2] bg-white p-4">
-      <div className="relative h-[250px] w-full overflow-hidden">
-        {/* GRID */}
-        <div className="absolute inset-0 flex flex-col justify-between py-1">
-          {[60, 50, 40, 30, 20].map((value) => (
-            <div key={value} className="flex items-center gap-3">
-              <span className="w-5 text-xs text-[#718091]">{value}</span>
+      <div className="relative w-full">
+        <div
+          className="relative"
+          style={{
+            height: "250px",
+          }}
+        >
+          {/* LEFT Y AXIS + GRID */}
+          <div className="absolute inset-0 flex flex-col justify-between py-2">
+            {(isGroupPresentation ? groupGridValues : singleGridValues).map(
+              (value, index) => (
+                <div key={index} className="flex items-center gap-3">
+                  <span
+                    className="shrink-0 text-right text-xs text-[#718091]"
+                    style={{
+                      width: `${leftAxisWidth}px`,
+                    }}
+                  >
+                    {formatValue(value)}
+                  </span>
 
-              <div className="h-px flex-1 bg-[#EEF1F3]" />
-            </div>
-          ))}
-        </div>
-
-        {/* CHART */}
-        <div className="absolute bottom-7 left-8 right-0 top-1">
-          <svg
-            viewBox={`0 0 ${width} ${height}`}
-            preserveAspectRatio="none"
-            className="h-full w-full"
-          >
-            <defs>
-              <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#20C89C" stopOpacity="0.22" />
-
-                <stop offset="100%" stopColor="#20C89C" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-
-            <polygon points={area} fill="url(#chartGradient)" />
-
-            <polyline
-              points={line}
-              fill="none"
-              stroke="#16C69A"
-              strokeWidth="2.5"
-              vectorEffect="non-scaling-stroke"
-            />
-
-            {samples.length > 0 && (
-              <circle
-                cx={
-                  ((samples.length - 1) / Math.max(samples.length - 1, 1)) *
-                  width
-                }
-                cy={
-                  height -
-                  ((samples[samples.length - 1].value - minValue) /
-                    (maxValue - minValue)) *
-                    height
-                }
-                r="6"
-                fill="#16C69A"
-                stroke="white"
-                strokeWidth="2"
-              />
+                  <div className="h-px flex-1 bg-[#EEF1F3]" />
+                </div>
+              ),
             )}
-          </svg>
-        </div>
+          </div>
 
-        {/* X AXIS */}
-        <div className="absolute bottom-0 left-8 right-0 flex justify-between">
-          {[
-            "10:45:00",
-            "10:45:10",
-            "10:45:20",
-            "10:45:30",
-            "10:45:40",
-            "10:45:50",
-            "10:46:00",
-          ].map((time) => (
-            <span key={time} className="text-xs text-[#718091]">
-              {time}
-            </span>
-          ))}
-        </div>
+          {/* CHART */}
+          <div
+            className="absolute bottom-7 top-1 right-0"
+            style={{
+              left: `${leftAxisWidth + 12}px`,
+            }}
+          >
+            <svg
+              viewBox={`0 0 ${width} ${height}`}
+              preserveAspectRatio="none"
+              className="h-full w-full overflow-visible"
+            >
+              <defs>
+                <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#20C89C" stopOpacity="0.22" />
 
-        {/* UNIT */}
-        <span className="absolute left-8 top-1 text-xs text-[#718091]">°C</span>
+                  <stop offset="100%" stopColor="#20C89C" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+
+              {/* SINGLE ADDRESS */}
+              {!isGroupPresentation && (
+                <>
+                  {orderedSamples.length > 0 && (
+                    <polygon points={singleArea} fill="url(#chartGradient)" />
+                  )}
+
+                  {orderedSamples.length > 0 && (
+                    <polyline
+                      points={singleLine}
+                      fill="none"
+                      stroke="#16C69A"
+                      strokeWidth="2.5"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  )}
+                </>
+              )}
+
+              {/* GROUP PRESENTATION */}
+              {isGroupPresentation &&
+                groupSeries.map((item) => {
+                  const isSelected = selectedSeriesId === item.id;
+
+                  return (
+                    <g key={item.id}>
+                      {/* Invisible larger hit area */}
+                      <polyline
+                        points={getGroupPoints(item)}
+                        fill="none"
+                        stroke="transparent"
+                        strokeWidth="12"
+                        vectorEffect="non-scaling-stroke"
+                        className="cursor-pointer"
+                        onClick={() => setSelectedSeriesId(item.id)}
+                      />
+
+                      {/* Visible line */}
+                      <polyline
+                        points={getGroupPoints(item)}
+                        fill="none"
+                        stroke={item.color}
+                        strokeWidth={isSelected ? 3.5 : 2}
+                        strokeOpacity={getSeriesOpacity(item.id)}
+                        vectorEffect="non-scaling-stroke"
+                        className="cursor-pointer"
+                        onClick={() => setSelectedSeriesId(item.id)}
+                      />
+                    </g>
+                  );
+                })}
+            </svg>
+          </div>
+
+          {/* X AXIS */}
+          <div
+            className="absolute bottom-0 right-0 flex justify-between"
+            style={{
+              left: `${leftAxisWidth + 12}px`,
+            }}
+          >
+            {xAxisSamples.map((sample, index) => (
+              <span
+                key={`${sample.id}-${index}`}
+                className="text-[10px] text-[#718091]"
+              >
+                {formatTime(sample.timestamp)}
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
+
+      {/* GROUP LEGEND */}
+      {isGroupPresentation && (
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {groupSeries.map((item) => {
+            const isSelected = selectedSeriesId === item.id;
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSelectedSeriesId(item.id)}
+                className={`
+                  min-w-0 rounded-md border px-2.5 py-1.5
+                  text-left transition-all
+                  ${
+                    isSelected
+                      ? "bg-white shadow-sm"
+                      : "bg-[#FAFBFB] opacity-50 hover:opacity-80"
+                  }
+                `}
+                style={{
+                  borderColor: isSelected ? item.color : "#D7DDE2",
+                }}
+              >
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span
+                    className="h-1.5 w-6 shrink-0 rounded-full"
+                    style={{
+                      backgroundColor: item.color,
+                      opacity: isSelected ? 1 : 0.65,
+                    }}
+                  />
+
+                  <span
+                    className={`
+                      truncate text-[14px]
+                      text-bold
+                      ${
+                        isSelected
+                          ? "font-semibold text-[#17202B]"
+                          : "font-medium text-[#526577]"
+                      }
+                    `}
+                    title={item.address}
+                  >
+                    {item.address}
+                  </span>
+                </div>
+
+                <div className="mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5 pl-7 text-[11px] leading-3 text-[#718091]">
+                  <span>Min: {formatValue(item.actualMin)}</span>
+
+                  <span>Max: {formatValue(item.actualMax)}</span>
+
+                  <span>Avg: {formatValue(item.average)}</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

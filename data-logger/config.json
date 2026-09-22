@@ -23,6 +23,30 @@
       "address": "gDevices.gJoints[0].axis1.rAccelerometersNorm",
       "enabled": true,
       "database": "gDevices.gJoints[0].axis1.rAccelerometersNorm.sqlite"
+    },
+    {
+      "id": "455e598f-426d-4d6f-8ed6-fddfbc983e03",
+      "address": "gDevices.gJoints[1].axis1.rDriveThemperature",
+      "enabled": true,
+      "database": "gDevices.gJoints[1].axis1.rDriveThemperature.sqlite"
+    },
+    {
+      "id": "55d5d8b6-12cc-4c9f-8829-366cb4c33ac2",
+      "address": "gDevices.gJoints[0].axis2.rDriveThemperature",
+      "enabled": true,
+      "database": "gDevices.gJoints[0].axis2.rDriveThemperature.sqlite"
+    },
+    {
+      "id": "44a94945-6f4f-457f-8ccd-e5059730c5a8",
+      "address": "gDevices.gJoints[1].axis2.rDriveThemperature",
+      "enabled": true,
+      "database": "gDevices.gJoints[1].axis2.rDriveThemperature.sqlite"
+    },
+    {
+      "id": "688b7e99-e9bf-4a5d-acd7-03643c0bd844",
+      "address": "gDevices.gJoints[3].axis2.rDriveThemperature",
+      "enabled": true,
+      "database": "gDevices.gJoints[3].axis2.rDriveThemperature.sqlite"
     }
   ]
 }

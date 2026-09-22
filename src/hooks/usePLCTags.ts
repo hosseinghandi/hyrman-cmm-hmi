@@ -355,12 +355,6 @@ export function usePLCTags(
         try {
           const message = JSON.parse(event.data);
 
-          console.log("WebSocket message:", message);
-
-          // ========================================================
-          // CONNECTION STATUS
-          // ========================================================
-
           if (message.type === "connection-status") {
             const backend = message.data?.backend === true;
             const plcConnected = message.data?.plcConnected === true;

@@ -18,7 +18,8 @@ function App() {
   const { clients, selectedClientId, hasClient, loaded, saveClient } =
     useClientsStorage();
 
-  const { backendRunning, checked, plcConnected } = useCheckConnection();
+  const { backendRunning, checked, plcConnected, isLocal } =
+    useCheckConnection();
 
   const [currentPage, setCurrentPage] = useState<AppPage>("axis-control");
 
@@ -27,26 +28,21 @@ function App() {
       return;
     }
 
-    if (backendRunning && plcConnected) {
+    if (backendRunning && plcConnected && isLocal) {
       console.log("Central Beckhoff server available");
       setServerSideRender(true);
       setRegisterClientOpen(false);
       return;
     }
 
-    // ------------------------------------------------------------
-    // CENTRAL SERVER NOT AVAILABLE
-    // ------------------------------------------------------------
-
-    console.log("Central Beckhoff server not available");
-
+    console.log("The server is on local machine");
     setServerSideRender(false);
 
     // No saved PLC configuration -> ask user
     if (!hasClient) {
       setRegisterClientOpen(true);
     }
-  }, [loaded, checked, hasClient, backendRunning]);
+  }, [loaded, checked, hasClient, backendRunning, isLocal]);
 
   /*
   |--------------------------------------------------------------------------
@@ -65,15 +61,12 @@ function App() {
   | CHECK IF ALL PLC DATA IS AVAILABLE
   |--------------------------------------------------------------------------
   */
-  console.log(machine);
   const dataIsAvailable =
     machine.plcData.joints.length > 0 &&
     machine.plcData.axisControl.length > 0 &&
     machine.plcData.sensors.length > 0 &&
     machine.plcData.ethercat.length > 0 &&
     machine.plcData.info !== null;
-
-  console.log(backendRunning, checked, machine);
 
   /*
   |--------------------------------------------------------------------------

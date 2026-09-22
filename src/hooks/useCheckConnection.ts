@@ -3,11 +3,13 @@ import { useEffect, useState } from "react";
 interface ConnectionStatus {
   backend: boolean;
   plcConnected: boolean;
+  islocal: boolean;
 }
 
 export function useCheckConnection() {
   const [backendRunning, setBackendRunning] = useState(false);
   const [plcConnected, setPlcConnected] = useState(false);
+  const [isLocal, setIsLocal] = useState(false);
   const [checked, setChecked] = useState(false);
 
   useEffect(() => {
@@ -26,7 +28,8 @@ export function useCheckConnection() {
         if (cancelled) {
           return;
         }
-
+        console.log(data);
+        setIsLocal(data.islocal);
         setBackendRunning(data.backend === true);
         setPlcConnected(data.plcConnected === true);
       } catch (error) {
@@ -56,5 +59,6 @@ export function useCheckConnection() {
     backendRunning,
     plcConnected,
     checked,
+    isLocal,
   };
 }

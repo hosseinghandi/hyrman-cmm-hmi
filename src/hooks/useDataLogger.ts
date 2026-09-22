@@ -8,10 +8,17 @@ import type {
   TrackingStats,
 } from "../types/dataLogger";
 
-export const useDataLogger = () => {
+export const useDataLogger = (groupAddressIds: string[] = []) => {
   const [addresses, setAddresses] = useState<TrackedAddress[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  // Samples for the currently selected address.
   const [samples, setSamples] = useState<HistorySample[]>([]);
+
+  // Samples for all addresses selected for group presentation.
+  const [samplesByAddress, setSamplesByAddress] = useState<
+    Record<string, HistorySample[]>
+  >({});
 
   const [loading, setLoading] = useState(true);
   const [samplesLoading, setSamplesLoading] = useState(false);
@@ -27,6 +34,12 @@ export const useDataLogger = () => {
   useEffect(() => {
     selectedIdRef.current = selectedId;
   }, [selectedId]);
+
+  const groupAddressIdsRef = useRef<string[]>(groupAddressIds);
+
+  useEffect(() => {
+    groupAddressIdsRef.current = groupAddressIds;
+  }, [groupAddressIds]);
 
   /*
    * Load tracked addresses.
@@ -122,6 +135,57 @@ export const useDataLogger = () => {
   }, [selectedId]);
 
   /*
+   * Load historical samples for all addresses
+   * selected for group presentation.
+   */
+  useEffect(() => {
+    if (groupAddressIds.length === 0) {
+      setSamplesByAddress({});
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadGroupSamples = async () => {
+      try {
+        const entries = await Promise.all(
+          groupAddressIds.map(async (id) => {
+            const result = await dataLoggerService.getSamples(id);
+
+            return [id, result] as const;
+          }),
+        );
+
+        if (cancelled) {
+          return;
+        }
+
+        setSamplesByAddress(Object.fromEntries(entries));
+      } catch (error) {
+        if (cancelled) {
+          return;
+        }
+
+        console.error("Failed to load group samples:", error);
+
+        setSamplesByAddress({});
+
+        setError(
+          error instanceof Error
+            ? error.message
+            : "Failed to load group samples",
+        );
+      }
+    };
+
+    void loadGroupSamples();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [groupAddressIds]);
+
+  /*
    * DATA LOGGER WEBSOCKET
    *
    * IMPORTANT:
@@ -130,7 +194,10 @@ export const useDataLogger = () => {
    * selectedId changes.
    */
   useEffect(() => {
-    const ws = new WebSocket("ws://localhost:3001/ws");
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const wsUrl = `${protocol}//${window.location.host}/ws`;
+
+    const ws = new WebSocket(wsUrl);
 
     ws.onopen = () => {
       console.log("Data Logger WebSocket connected");
@@ -139,7 +206,6 @@ export const useDataLogger = () => {
     ws.onmessage = (event) => {
       try {
         const message = JSON.parse(event.data);
-
         const data = message.data;
 
         if (!data) {
@@ -164,21 +230,34 @@ export const useDataLogger = () => {
 
         /*
          * NORMAL VALUE
-         *
-         * DO NOT clear the error here.
          */
         if (message.type === "data-logger-value") {
-          if (data.id !== selectedIdRef.current) {
-            return;
-          }
-
           const newSample: HistorySample = {
             id: Date.now(),
             timestamp: data.timestamp,
             value: data.value,
           };
 
-          setSamples((currentSamples) => [...currentSamples, newSample]);
+          /*
+           * Selected address samples.
+           */
+          if (data.id === selectedIdRef.current) {
+            setSamples((currentSamples) => [...currentSamples, newSample]);
+          }
+
+          /*
+           * Group samples.
+           *
+           * Read the current group from the ref instead
+           * of recreating the WebSocket every time
+           * groupAddressIds changes.
+           */
+          if (groupAddressIdsRef.current.includes(data.id)) {
+            setSamplesByAddress((current) => ({
+              ...current,
+              [data.id]: [...(current[data.id] ?? []), newSample],
+            }));
+          }
         }
       } catch (error) {
         console.error(
@@ -261,6 +340,19 @@ export const useDataLogger = () => {
 
         setSamples([]);
       }
+
+      /*
+       * Remove the deleted address from grouped samples.
+       */
+      if (removedAddress) {
+        setSamplesByAddress((current) => {
+          const next = { ...current };
+
+          delete next[removedAddress.id];
+
+          return next;
+        });
+      }
     } catch (error) {
       console.error("Failed to remove tracking:", error);
 
@@ -326,6 +418,8 @@ export const useDataLogger = () => {
     selectedAddress,
 
     samples,
+    samplesByAddress,
+
     stats,
 
     loading,
