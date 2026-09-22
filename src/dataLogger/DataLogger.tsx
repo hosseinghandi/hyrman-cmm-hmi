@@ -7,7 +7,11 @@ import HistoryChart from "./HistoryChart";
 import RecentSamples from "./RecentSamples";
 import TrackedAddresses from "./TrackedAddresses";
 
-const DataLogger = () => {
+interface DataLoggerProps {
+  serverSideRender: boolean;
+}
+
+const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
   const [groupAddressIds, setGroupAddressIds] = useState<string[]>([]);
 
   const {
@@ -23,7 +27,7 @@ const DataLogger = () => {
     addTracking,
     removeTracking,
     clearError,
-  } = useDataLogger(groupAddressIds);
+  } = useDataLogger(groupAddressIds, serverSideRender);
 
   const handleGroupPresentationChange = (ids: string[]) => {
     setGroupAddressIds(ids);

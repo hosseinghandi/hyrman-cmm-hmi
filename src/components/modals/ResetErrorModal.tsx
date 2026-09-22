@@ -8,26 +8,32 @@ interface ResetErrorModalProps {
 
 export function ResetErrorModal({ isOpen, onClose }: ResetErrorModalProps) {
   const { writePLC, PlcWriteError } = useWritePLC();
-  const [IsClicked, setClicked] = useState(false);
+  const [isClicked, setClicked] = useState(false);
 
   if (!isOpen) {
     return null;
   }
 
   const handleReset = async () => {
+    if (isClicked) return;
+
     setClicked(true);
-    const success = await writePLC("gAuxiliary.gClearErrors", 1);
 
-    if (!success) {
-      console.log("not succed");
-      return;
+    try {
+      const success = await writePLC("gAuxiliary.gClearErrors", 1);
+
+      if (!success) {
+        return;
+      }
+
+      setTimeout(async () => {
+        await writePLC("gAuxiliary.gClearErrors", false);
+      }, 1000);
+
+      onClose();
+    } finally {
+      setClicked(false);
     }
-    setTimeout(async () => {
-      await writePLC("gAuxiliary.gClearErrors", false);
-    }, 1000);
-
-    onClose();
-    setClicked(false);
   };
 
   return (
@@ -50,58 +56,64 @@ export function ResetErrorModal({ isOpen, onClose }: ResetErrorModalProps) {
           max-w-[420px]
           overflow-hidden
           rounded-lg
-          border
-          border-[#CDD5DB]
           bg-white
           shadow-xl
         "
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#DDE2E6] px-4 py-3">
+        {/* Content */}
+        <div className="px-4 pt-5 pb-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100">
-              <svg
-                viewBox="0 0 24 24"
-                className="h-5 w-5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-              >
-                <path d="M12 3l9 17H3L12 3z" />
-                <path d="M12 9v5" />
-                <circle cx="12" cy="17" r=".7" fill="currentColor" />
-              </svg>
+            {/* Warning icon */}
+            <div
+              className="
+                flex
+                h-9
+                w-9
+                shrink-0
+                items-center
+                justify-center
+                rounded-full
+                bg-[#FFE1E1]
+              "
+            >
+              <span className="text-sm font-semibold text-[#FF3347]">!</span>
             </div>
 
+            {/* Title */}
             <h2 className="text-sm font-semibold text-[#17202B]">
-              Reset Machine Error
+              Reset Machine Error?
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-7 w-7 items-center justify-center rounded text-gray-600 hover:bg-gray-100"
-          >
-            ×
-          </button>
+          <div className="mt-4">
+            <p className="text-sm text-[#687584]">
+              Are you sure you want to reset the current machine error?
+            </p>
+
+            <p className="mt-2 text-xs leading-5 text-[#687584]">
+              Make sure the machine is in a safe state before resetting the
+              error.
+            </p>
+
+            {PlcWriteError && (
+              <p className="mt-3 text-xs text-red-600">{PlcWriteError}</p>
+            )}
+          </div>
         </div>
 
-        <div className="px-4 py-5">
-          <p className="text-sm text-[#17202B]">
-            Are you sure you want to reset the current machine error?
-          </p>
-
-          <p className="mt-2 text-xs leading-5 text-gray-500">
-            Make sure the machine is in a safe state before resetting the error.
-          </p>
-
-          {PlcWriteError && (
-            <p className="mt-3 text-xs text-red-600">{PlcWriteError}</p>
-          )}
-        </div>
-
-        <div className="flex justify-end gap-2 border-t border-[#DDE2E6] bg-[#FAFAFA] px-4 py-3">
+        {/* Buttons */}
+        <div
+          className="
+            flex
+            justify-end
+            gap-2
+            border-t
+            border-[#DDE2E6]
+            px-4
+            py-3
+          "
+        >
           <button
             type="button"
             onClick={onClose}
@@ -114,30 +126,33 @@ export function ResetErrorModal({ isOpen, onClose }: ResetErrorModalProps) {
               py-2
               text-xs
               font-medium
-              text-[#17202B]
-              hover:bg-gray-50
+              text-[#607080]
+              transition-colors
+              hover:bg-[#F7F8F9]
             "
           >
-            Cancel
+            No
           </button>
 
           <button
             type="button"
-            onClick={() => {
-              !IsClicked && handleReset();
-            }}
+            onClick={handleReset}
+            disabled={isClicked}
             className="
               rounded-md
-              bg-[#182126]
+              bg-[#FF3347]
               px-4
               py-2
               text-xs
-              font-medium
+              font-semibold
               text-white
-              hover:bg-[#263137]
+              transition-colors
+              hover:bg-[#E92B3E]
+              disabled:cursor-not-allowed
+              disabled:opacity-60
             "
           >
-            Reset Error
+            {isClicked ? "Resetting..." : "Yes, Reset"}
           </button>
         </div>
       </div>

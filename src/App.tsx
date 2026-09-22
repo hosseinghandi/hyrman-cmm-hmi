@@ -160,7 +160,7 @@ function App() {
         currentPage === "axis-control" ? (
           <JointGrid PLCData={machine.plcData} />
         ) : (
-          <DataLogger />
+          <DataLogger serverSideRender={serverSideRender} />
         )}
       </main>
 

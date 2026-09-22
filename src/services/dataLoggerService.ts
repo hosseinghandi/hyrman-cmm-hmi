@@ -1,10 +1,8 @@
 import type { HistorySample, TrackedAddress } from "../types/dataLogger";
 
-const API_BASE = "http://localhost:3001";
-
 export const dataLoggerService = {
-  async getTrackedAddresses(): Promise<TrackedAddress[]> {
-    const response = await fetch(`${API_BASE}/api/data-logger/status`);
+  async getTrackedAddresses(backendUrl: string): Promise<TrackedAddress[]> {
+    const response = await fetch(`${backendUrl}/api/data-logger/status`);
 
     if (!response.ok) {
       throw new Error("Failed to get tracking status");
@@ -15,16 +13,22 @@ export const dataLoggerService = {
     return result.data.addresses;
   },
 
-  async startTracking(address: string): Promise<TrackedAddress> {
-    const response = await fetch(`${API_BASE}/api/data-logger/start-tracking`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
+  async startTracking(
+    address: string,
+    backendUrl: string,
+  ): Promise<TrackedAddress> {
+    const response = await fetch(
+      `${backendUrl}/api/data-logger/start-tracking`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          address,
+        }),
       },
-      body: JSON.stringify({
-        address,
-      }),
-    });
+    );
 
     if (!response.ok) {
       const result = await response.json();
@@ -37,9 +41,9 @@ export const dataLoggerService = {
     return result.data;
   },
 
-  async removeTracking(address: string): Promise<void> {
+  async removeTracking(address: string, backendUrl: string): Promise<void> {
     const response = await fetch(
-      `${API_BASE}/api/data-logger/remove-tracking`,
+      `${backendUrl}/api/data-logger/remove-tracking`,
       {
         method: "POST",
         headers: {
@@ -58,9 +62,12 @@ export const dataLoggerService = {
     }
   },
 
-  async getSamples(trackedAddressId: string): Promise<HistorySample[]> {
+  async getSamples(
+    trackedAddressId: string,
+    backendUrl: string,
+  ): Promise<HistorySample[]> {
     const response = await fetch(
-      `${API_BASE}/api/data-logger/samples/${trackedAddressId}`,
+      `${backendUrl}/api/data-logger/samples/${trackedAddressId}`,
     );
 
     if (!response.ok) {
