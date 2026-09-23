@@ -1,40 +1,18 @@
 {
   "addresses": [
     {
-      "id": "77f27be1-794b-4e83-9312-175180d7b21b",
+      "id": "5ef9de1c-ed53-404f-b694-39aae62a6fe0",
       "address": "gDevices.gJoints[0].axis1.rDriveThemperature",
       "enabled": true,
+      "displayName": "temp",
       "database": "gDevices.gJoints[0].axis1.rDriveThemperature.sqlite"
     },
     {
-      "id": "fa513157-c4e6-4f43-b371-fe07370ecdb8",
-      "address": "gDevices.gJoints[0].axis1.rMotorThemperature",
-      "enabled": true,
-      "database": "gDevices.gJoints[0].axis1.rMotorThemperature.sqlite"
-    },
-    {
-      "id": "ac77198f-ffaf-4fd2-9ef5-0d102086d632",
-      "address": "gDevices.gJoints[0].axis1.rFastShaftPosition",
-      "enabled": true,
-      "database": "gDevices.gJoints[0].axis1.rFastShaftPosition.sqlite"
-    },
-    {
-      "id": "2c39e744-789d-40db-8ac7-b110a5226742",
-      "address": "gDevices.gJoints[0].axis1.rAccelerometersNorm",
-      "enabled": true,
-      "database": "gDevices.gJoints[0].axis1.rAccelerometersNorm.sqlite"
-    },
-    {
-      "id": "455e598f-426d-4d6f-8ed6-fddfbc983e03",
+      "id": "6705c3b7-2f67-485d-9aa9-edcf54bbdeb5",
       "address": "gDevices.gJoints[1].axis1.rDriveThemperature",
       "enabled": true,
+      "displayName": "temp1",
       "database": "gDevices.gJoints[1].axis1.rDriveThemperature.sqlite"
-    },
-    {
-      "id": "55d5d8b6-12cc-4c9f-8829-366cb4c33ac2",
-      "address": "gDevices.gJoints[0].axis2.rDriveThemperature",
-      "enabled": true,
-      "database": "gDevices.gJoints[0].axis2.rDriveThemperature.sqlite"
     }
   ]
 }

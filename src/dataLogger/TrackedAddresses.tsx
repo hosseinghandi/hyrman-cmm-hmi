@@ -11,7 +11,7 @@ interface TrackedAddressesProps {
   selectedId: string | null;
 
   onSelect: (id: string) => void;
-  onAdd: (address: string) => Promise<void>;
+  onAdd: (address: string, displayName: string) => Promise<void>;
   onRemove: (address: string) => Promise<void>;
 
   stats: TrackingStatsType | null;
@@ -31,6 +31,7 @@ const TrackedAddresses = ({
   onGroupPresentationChange,
 }: TrackedAddressesProps) => {
   const [addressInput, setAddressInput] = useState("");
+  const [displayNameInput, setDisplayNameInput] = useState("");
 
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
 
@@ -44,6 +45,10 @@ const TrackedAddresses = ({
   const [confirmAddress, setConfirmAddress] = useState<string | null>(null);
 
   const groupPresentationActive = groupAddressIds.length > 0;
+
+  const confirmAddressItem = addresses.find(
+    (item) => item.address === confirmAddress,
+  );
 
   const handleOpenGroupDialog = () => {
     setPendingGroupIds(groupAddressIds);
@@ -89,17 +94,19 @@ const TrackedAddresses = ({
 
   const handleAdd = async () => {
     const address = addressInput.trim();
+    const displayName = displayNameInput.trim();
 
-    if (!address || adding) {
+    if (!address || !displayName || adding) {
       return;
     }
 
     try {
       setAdding(true);
 
-      await onAdd(address);
+      await onAdd(address, displayName);
 
       setAddressInput("");
+      setDisplayNameInput("");
     } catch (error) {
       console.error("Failed to start tracking:", error);
     } finally {
@@ -269,67 +276,112 @@ const TrackedAddresses = ({
           {/* SEARCH / ADD */}
           {/* -------------------------------------------- */}
 
-          <div className="flex shrink-0 gap-2 px-4 pb-3">
-            <div className="relative min-w-0 flex-1">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-lg text-gray-400">
-                ⌕
-              </span>
+          <div className="shrink-0 px-4 pb-4">
+            <div className="flex gap-2">
+              <div className="min-w-0 flex-1 space-y-2">
+                {/* DISPLAY NAME */}
 
-              <input
-                type="text"
-                value={addressInput}
-                onChange={(event) => setAddressInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    void handleAdd();
+                <input
+                  type="text"
+                  value={displayNameInput}
+                  onChange={(event) => setDisplayNameInput(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      void handleAdd();
+                    }
+                  }}
+                  placeholder="Display name..."
+                  disabled={adding}
+                  className="
+                    h-10
+                    w-full
+                    rounded-lg
+                    border
+                    border-[#D7DDE2]
+                    bg-white
+                    px-3
+                    text-sm
+                    text-[#17202B]
+                    outline-none
+                    placeholder:text-[#8A99A8]
+                    focus:border-[#AEB9C3]
+                    disabled:cursor-not-allowed
+                    disabled:bg-[#F5F7F8]
+                  "
+                />
+
+                {/* ADS ADDRESS */}
+
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-lg text-gray-400">
+                    ⌕
+                  </span>
+
+                  <input
+                    type="text"
+                    value={addressInput}
+                    onChange={(event) => setAddressInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        void handleAdd();
+                      }
+                    }}
+                    placeholder="Enter ADS address..."
+                    disabled={adding}
+                    className="
+                      h-10
+                      w-full
+                      rounded-lg
+                      border
+                      border-[#D7DDE2]
+                      bg-white
+                      pl-10
+                      pr-3
+                      text-sm
+                      text-[#17202B]
+                      outline-none
+                      placeholder:text-[#8A99A8]
+                      focus:border-[#AEB9C3]
+                      disabled:cursor-not-allowed
+                      disabled:bg-[#F5F7F8]
+                    "
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleAdd()}
+                  disabled={
+                    !addressInput.trim() || !displayNameInput.trim() || adding
                   }
-                }}
-                placeholder="Enter ADS address..."
-                className="
-                  h-10
+                  className="
+                  flex
                   w-full
+                  h-10
+                  shrink-0
+                  items-center
+                  gap-2
+                  self-stretch
                   rounded-lg
-                  border
-                  border-[#D7DDE2]
-                  bg-white
-                  pl-10
-                  pr-3
+                  bg-[#14C89B]
+                  px-4
                   text-sm
-                  text-[#17202B]
-                  outline-none
-                  placeholder:text-[#8A99A8]
-                  focus:border-[#AEB9C3]
+                  font-medium
+                  text-white
+                  shadow-sm
+                  transition-colors
+                  hover:bg-[#10B78D]
+                  disabled:cursor-not-allowed
+                  disabled:opacity-50
+                  flex justify-center
                 "
-              />
+                >
+                  <span className="text-lg leading-none">+</span>
+                  {adding ? "Adding..." : "Add"}
+                </button>
+              </div>
+
+              {/* ADD BUTTON */}
             </div>
-
-            <button
-              type="button"
-              onClick={() => void handleAdd()}
-              disabled={!addressInput.trim() || adding}
-              className="
-                flex
-                h-10
-                shrink-0
-                items-center
-                gap-2
-                rounded-lg
-                bg-[#14C89B]
-                px-4
-                text-sm
-                font-medium
-                text-white
-                shadow-sm
-                transition-colors
-                hover:bg-[#10B78D]
-                disabled:cursor-not-allowed
-                disabled:opacity-50
-              "
-            >
-              <span className="text-lg leading-none">+</span>
-
-              {adding ? "Adding..." : "Add"}
-            </button>
           </div>
 
           {/* -------------------------------------------- */}
@@ -347,93 +399,123 @@ const TrackedAddresses = ({
             "
           >
             <div className="space-y-3">
-              {addresses.map((address) => {
-                const selected = address.id === selectedId;
+              {addresses.length === 0 ? (
+                <div
+                  className="
+                    rounded-lg
+                    border
+                    border-dashed
+                    border-[#D7DDE2]
+                    bg-white
+                    px-4
+                    py-8
+                    text-center
+                  "
+                >
+                  <p className="text-sm font-medium text-[#526577]">
+                    No tracked addresses
+                  </p>
 
-                const removing = removingAddress === address.address;
+                  <p className="mt-1 text-xs text-[#8A99A8]">
+                    Enter a display name and ADS address above to start
+                    tracking.
+                  </p>
+                </div>
+              ) : (
+                addresses.map((address) => {
+                  const selected = address.id === selectedId;
 
-                return (
-                  <div
-                    key={address.id}
-                    onClick={() => onSelect(address.id)}
-                    className={`
-                      cursor-pointer
-                      rounded-lg
-                      border
-                      p-3
-                      transition-all
-                      ${
-                        selected
-                          ? "border-[#A9E8D7] bg-[#F0FBF8] shadow-sm"
-                          : "border-[#D7DDE2] bg-white hover:border-gray-300"
-                      }
-                    `}
-                  >
-                    {/* ---------------------------------- */}
-                    {/* ADDRESS HEADER */}
-                    {/* ---------------------------------- */}
+                  const removing = removingAddress === address.address;
 
-                    <div className="flex min-w-0 items-end gap-3">
-                      {/* DELETE */}
+                  return (
+                    <div
+                      key={address.id}
+                      onClick={() => onSelect(address.id)}
+                      className={`
+                        cursor-pointer
+                        rounded-lg
+                        border
+                        p-3
+                        transition-all
+                        ${
+                          selected
+                            ? "border-[#A9E8D7] bg-[#F0FBF8] shadow-sm"
+                            : "border-[#D7DDE2] bg-white hover:border-gray-300"
+                        }
+                      `}
+                    >
+                      {/* ---------------------------------- */}
+                      {/* ADDRESS HEADER */}
+                      {/* ---------------------------------- */}
 
-                      <div className="flex shrink-0 items-center justify-center pt-1">
-                        <button
-                          type="button"
-                          disabled={removing}
-                          onClick={(event) =>
-                            handleRemoveClick(event, address.address)
-                          }
-                          className="
-                            text-xs
-                            font-medium
-                            text-gray-400
-                            transition-colors
-                            hover:cursor-pointer
-                            hover:text-red-700
-                            disabled:cursor-not-allowed
-                            disabled:opacity-50
-                          "
-                        >
-                          <TrashBin />
-                        </button>
-                      </div>
+                      <div className="flex min-w-0 items-start gap-3">
+                        {/* DELETE */}
 
-                      {/* ADDRESS */}
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex min-w-0 items-start justify-between gap-2">
-                          <p className="min-w-0 truncate text-sm font-semibold text-[#17202B]">
-                            {address.address}
-                          </p>
-
-                          <span
-                            className={`
-                              shrink-0
-                              text-xl
-                              leading-4
-                              ${
-                                selected
-                                  ? "font-bold text-black"
-                                  : "font-normal text-[#708090]"
-                              }
-                            `}
+                        <div className="flex shrink-0 items-center justify-center pt-1">
+                          <button
+                            type="button"
+                            disabled={removing}
+                            onClick={(event) =>
+                              handleRemoveClick(event, address.address)
+                            }
+                            className="
+                              text-xs
+                              font-medium
+                              text-gray-400
+                              transition-colors
+                              hover:cursor-pointer
+                              hover:text-red-700
+                              disabled:cursor-not-allowed
+                              disabled:opacity-50
+                            "
                           >
-                            ›
-                          </span>
+                            <TrashBin />
+                          </button>
+                        </div>
+
+                        {/* NAME + ADDRESS */}
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex min-w-0 items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[16px] font-semibold text-[#17202B] ">
+                                {address.displayName || address.address}
+                              </p>
+
+                              <p className="mt-0.5 truncate text-xs text-[#748292]">
+                                {address.address}
+                              </p>
+                            </div>
+
+                            <span
+                              className={`
+                                shrink-0
+                                text-xl
+                                leading-4
+                                ${
+                                  selected
+                                    ? "font-bold text-black"
+                                    : "font-normal text-[#708090]"
+                                }
+                              `}
+                            >
+                              ›
+                            </span>
+                          </div>
                         </div>
                       </div>
+
+                      {/* ---------------------------------- */}
+                      {/* SELECTED ADDRESS STATS */}
+                      {/* ---------------------------------- */}
+
+                      {selected && stats !== null && (
+                        <TrackingStats stats={stats} />
+                      )}
                     </div>
-
-                    {/* ---------------------------------- */}
-                    {/* SELECTED ADDRESS STATS */}
-                    {/* ---------------------------------- */}
-
-                    {selected && stats !== null && (
-                      <TrackingStats stats={stats} />
-                    )}
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </div>
         </>
@@ -549,8 +631,14 @@ const TrackedAddresses = ({
                         className="h-4 w-4 accent-[#14C89B]"
                       />
 
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#17202B]">
-                        {address.address}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-[#17202B]">
+                          {address.displayName || address.address}
+                        </span>
+
+                        <span className="mt-0.5 block truncate text-xs text-[#748292]">
+                          {address.address}
+                        </span>
                       </span>
                     </label>
                   );
@@ -657,9 +745,15 @@ const TrackedAddresses = ({
               Are you sure you want to remove this tracked address?
             </p>
 
-            {/* ADDRESS */}
+            {/* DISPLAY NAME */}
 
-            <p className="mt-2 break-all text-sm font-semibold text-[#17202B]">
+            <p className="mt-2 break-words text-sm font-semibold text-[#17202B]">
+              {confirmAddressItem?.displayName || confirmAddress}
+            </p>
+
+            {/* ADS ADDRESS */}
+
+            <p className="mt-1 break-all text-xs text-[#748292]">
               {confirmAddress}
             </p>
 

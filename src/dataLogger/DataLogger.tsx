@@ -78,7 +78,7 @@ const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
               <div className="flex min-h-[62px] shrink-0 items-center gap-3 border-b border-[#D7DDE2] px-4 py-3">
                 <div className="flex flex-1 flex-row gap-4 items-center">
                   <h1 className="min-w-0  truncate text-[16px] font-semibold text-[#17202B]">
-                    {selectedAddress.address}
+                    {selectedAddress.displayName}
                   </h1>
                   <div className="flex flex-row shrink-0 items-center gap-2">
                     <span

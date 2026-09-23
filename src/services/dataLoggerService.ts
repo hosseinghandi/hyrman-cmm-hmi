@@ -15,6 +15,7 @@ export const dataLoggerService = {
 
   async startTracking(
     address: string,
+    displayName: string,
     backendUrl: string,
   ): Promise<TrackedAddress> {
     const response = await fetch(
@@ -26,6 +27,7 @@ export const dataLoggerService = {
         },
         body: JSON.stringify({
           address,
+          displayName,
         }),
       },
     );

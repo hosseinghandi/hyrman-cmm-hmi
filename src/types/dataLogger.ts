@@ -3,6 +3,7 @@ export interface TrackedAddress {
   address: string;
   enabled: boolean;
   database: string;
+  displayName: string;
 }
 
 export interface HistorySample {

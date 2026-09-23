@@ -13,13 +13,14 @@ function createDatabaseName(address: string) {
   return `${address}.sqlite`;
 }
 
-export function startTracking(address: string) {
+export function startTracking(address: string, displayName: string) {
   const config = getConfig();
 
   const existing = config.addresses.find((item) => item.address === address);
 
   if (existing) {
     existing.enabled = true;
+    existing.displayName = displayName;
 
     saveConfig(config);
 
@@ -30,6 +31,7 @@ export function startTracking(address: string) {
     id: crypto.randomUUID(),
     address,
     enabled: true,
+    displayName,
     database: createDatabaseName(address),
   };
 

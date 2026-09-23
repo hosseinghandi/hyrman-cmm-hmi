@@ -82,8 +82,11 @@ const HistoryChart = ({
       timeZone: "Europe/Rome",
     });
 
-  const getAddressName = (id: string) =>
-    addresses.find((address) => address.id === id)?.address ?? id;
+  const getAddressName = (id: string) => {
+    const address = addresses.find((item) => item.id === id);
+
+    return address?.displayName || address?.address || id;
+  };
 
   /*
    * GROUP SERIES

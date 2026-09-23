@@ -386,12 +386,13 @@ export const useDataLogger = (
   /*
    * Start tracking an address.
    */
-  const addTracking = async (address: string) => {
+  const addTracking = async (address: string, displayName: string) => {
     try {
       setError(null);
 
       const trackedAddress = await dataLoggerService.startTracking(
         address,
+        displayName,
         backendUrl,
       );
 

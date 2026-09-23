@@ -5,6 +5,7 @@ export interface TrackedAddress {
   id: string;
   address: string;
   enabled: boolean;
+  displayName: string;
   database: string;
 }
 

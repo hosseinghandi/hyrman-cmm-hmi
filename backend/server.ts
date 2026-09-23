@@ -92,7 +92,7 @@ const subCycleTime: number = 1000;
 // data base
 app.post("/api/data-logger/start-tracking", async (req, res) => {
   try {
-    const { address } = req.body;
+    const { address, displayName } = req.body;
 
     if (!address) {
       return res.status(400).json({
@@ -103,7 +103,7 @@ app.post("/api/data-logger/start-tracking", async (req, res) => {
 
     await validateDataLoggerAddress(address);
 
-    const trackedAddress = startTracking(address);
+    const trackedAddress = startTracking(address, displayName);
 
     addDataLoggerAddress(address);
 
