@@ -13,6 +13,7 @@ interface DataLoggerProps {
 
 const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
   const [groupAddressIds, setGroupAddressIds] = useState<string[]>([]);
+  const [dataLimit, setDataLimit] = useState<50 | 100>(50);
 
   const {
     addresses,
@@ -74,41 +75,48 @@ const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
             {/* GRAPH */}
             <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[#D7DDE2] bg-[#F9FAFA]">
               {/* HEADER */}
-              <div className="flex min-h-[62px] shrink-0 items-center justify-between border-b border-[#D7DDE2] px-4 py-3">
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-3">
-                      <h1 className="truncate text-[16px] font-semibold text-[#17202B]">
-                        {selectedAddress.address}
-                      </h1>
-
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span
-                          className={`h-2 w-2 rounded-full ${
-                            selectedAddress.enabled
-                              ? "bg-[#45C9A8]"
-                              : "bg-gray-400"
-                          }`}
-                        />
-
-                        <span
-                          className={`text-xs ${
-                            selectedAddress.enabled
-                              ? "text-[#4D9A86]"
-                              : "text-gray-500"
-                          }`}
-                        >
-                          {selectedAddress.enabled ? "Tracking" : "Disabled"}
-                        </span>
-                      </div>
-                    </div>
+              <div className="flex min-h-[62px] shrink-0 items-center gap-3 border-b border-[#D7DDE2] px-4 py-3">
+                <div className="flex flex-1 flex-row gap-4 items-center">
+                  <h1 className="min-w-0  truncate text-[16px] font-semibold text-[#17202B]">
+                    {selectedAddress.address}
+                  </h1>
+                  <div className="flex flex-row shrink-0 items-center gap-2">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        selectedAddress.enabled ? "bg-[#45C9A8]" : "bg-gray-400"
+                      }`}
+                    />
+                    <span
+                      className={`text-xs ${
+                        selectedAddress.enabled
+                          ? "text-[#4D9A86]"
+                          : "text-gray-500"
+                      }`}
+                    >
+                      {selectedAddress.enabled ? "Tracking" : "Disabled"}
+                    </span>
                   </div>
+                </div>
+                <div className="flex shrink-0 items-center justify-end gap-2 text-xs text-[#718091]">
+                  <label htmlFor="history-data-limit">Show last</label>
+                  <select
+                    id="history-data-limit"
+                    value={dataLimit}
+                    onChange={(event) =>
+                      setDataLimit(Number(event.target.value) as 50 | 100)
+                    }
+                    className="rounded border border-[#D7DDE2] bg-white px-2 py-1 text-[#526577]"
+                  >
+                    <option value={50}>50</option>
+                    <option value={100}>100</option>
+                  </select>
                 </div>
               </div>
 
               {/* GRAPH */}
               <div className="min-h-0 flex-1 p-4">
                 <HistoryChart
+                  selectedRange={dataLimit}
                   samples={samples}
                   samplesByAddress={samplesByAddress}
                   addresses={addresses}

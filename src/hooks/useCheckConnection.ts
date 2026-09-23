@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 interface ConnectionStatus {
   backend: boolean;
   plcConnected: boolean;
-  islocal: boolean;
+  isLocal: boolean;
 }
 
 export function useCheckConnection() {
@@ -28,10 +28,12 @@ export function useCheckConnection() {
         if (cancelled) {
           return;
         }
-        console.log(data);
-        setIsLocal(data.islocal);
-        setBackendRunning(data.backend === true);
-        setPlcConnected(data.plcConnected === true);
+
+        console.log("API status:", data);
+
+        setBackendRunning(data.backend);
+        setPlcConnected(data.plcConnected);
+        setIsLocal(data.isLocal);
       } catch (error) {
         console.error("HMI server connection error:", error);
 
@@ -41,6 +43,7 @@ export function useCheckConnection() {
 
         setBackendRunning(false);
         setPlcConnected(false);
+        setIsLocal(false);
       } finally {
         if (!cancelled) {
           setChecked(true);

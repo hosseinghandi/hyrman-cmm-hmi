@@ -6,6 +6,7 @@ interface HistoryChartProps {
   samples: HistorySample[];
   samplesByAddress?: Record<string, HistorySample[]>;
   addresses?: TrackedAddress[];
+  selectedRange: number;
 }
 
 interface ChartSeries {
@@ -34,6 +35,7 @@ const HistoryChart = ({
   samples,
   samplesByAddress = {},
   addresses = [],
+  selectedRange,
 }: HistoryChartProps) => {
   const width = 1000;
   const height = 230;
@@ -42,6 +44,7 @@ const HistoryChart = ({
   const isGroupPresentation = groupIds.length > 0;
 
   const [selectedSeriesId, setSelectedSeriesId] = useState<string | null>(null);
+  const dataLimit = selectedRange;
 
   const fixedXAxisSamples = useRef<HistorySample[]>([]);
   const firstSampleIdRef = useRef<number | null>(null);
@@ -94,7 +97,9 @@ const HistoryChart = ({
       .map((id, index) => {
         const seriesSamples = samplesByAddress[id] ?? [];
 
-        const orderedSamples = [...seriesSamples].sort((a, b) => a.id - b.id);
+        const orderedSamples = [...seriesSamples]
+          .sort((a, b) => a.id - b.id)
+          .slice(-dataLimit);
 
         const values = orderedSamples.map((sample) => sample.value);
 
@@ -115,7 +120,7 @@ const HistoryChart = ({
         return {
           id,
           address: getAddressName(id),
-          samples: seriesSamples,
+          samples: orderedSamples,
           orderedSamples,
           actualMin,
           actualMax,
@@ -124,7 +129,7 @@ const HistoryChart = ({
         };
       })
       .filter((item) => item.samples.length > 0);
-  }, [groupIds, samplesByAddress, addresses, isGroupPresentation]);
+  }, [groupIds, samplesByAddress, addresses, isGroupPresentation, dataLimit]);
 
   /*
    * FIRST GROUP ITEM IS SELECTED BY DEFAULT
@@ -153,8 +158,8 @@ const HistoryChart = ({
    * SINGLE ADDRESS SAMPLES
    */
   const orderedSamples = useMemo(
-    () => [...samples].sort((a, b) => a.id - b.id),
-    [samples],
+    () => [...samples].sort((a, b) => a.id - b.id).slice(-dataLimit),
+    [samples, dataLimit],
   );
 
   /*

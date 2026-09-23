@@ -375,7 +375,7 @@ export function usePLCTags(
             return;
           }
 
-          if (message.type === "etherct-control") {
+          if (message.type === "plc-vir-setPoint") {
             setMachine((previous) => ({
               ...previous,
               connected: true,

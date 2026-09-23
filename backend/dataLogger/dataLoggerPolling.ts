@@ -10,7 +10,7 @@ let sendToFrontend: SendToFrontend | null = null;
 
 const pollingAddresses = new Set<string>();
 
-const POLL_INTERVAL = 5000;
+const POLL_INTERVAL = 100000;
 
 let polling = false;
 
@@ -23,7 +23,6 @@ export function addDataLoggerAddress(address: string) {
   if (pollingAddresses.has(address)) {
     return;
   }
-
   pollingAddresses.add(address);
   console.log(`Data logger address added: ${address}`);
 }

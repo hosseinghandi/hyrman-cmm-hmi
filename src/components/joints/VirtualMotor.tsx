@@ -103,7 +103,7 @@ export function VirtualMotor({
             text-gray-800
           "
         >
-          {virtualMotor.rActualPosition.toFixed(1)}
+          {virtualMotor.rActualPosition.toFixed(4)}
           {degree ? "°" : ""}
         </div>
       </div>
@@ -158,6 +158,8 @@ export function VirtualMotor({
               tabular-nums
               text-gray-600
               tracking-[0.1em]
+              text-bold
+              text-sky-600
             "
           >
             {setPoint.toFixed(4)}

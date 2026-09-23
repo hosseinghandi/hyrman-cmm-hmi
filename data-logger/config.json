@@ -35,18 +35,6 @@
       "address": "gDevices.gJoints[0].axis2.rDriveThemperature",
       "enabled": true,
       "database": "gDevices.gJoints[0].axis2.rDriveThemperature.sqlite"
-    },
-    {
-      "id": "44a94945-6f4f-457f-8ccd-e5059730c5a8",
-      "address": "gDevices.gJoints[1].axis2.rDriveThemperature",
-      "enabled": true,
-      "database": "gDevices.gJoints[1].axis2.rDriveThemperature.sqlite"
-    },
-    {
-      "id": "688b7e99-e9bf-4a5d-acd7-03643c0bd844",
-      "address": "gDevices.gJoints[3].axis2.rDriveThemperature",
-      "enabled": true,
-      "database": "gDevices.gJoints[3].axis2.rDriveThemperature.sqlite"
     }
   ]
 }

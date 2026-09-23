@@ -28,7 +28,15 @@ function App() {
       return;
     }
 
-    if (backendRunning && plcConnected && isLocal) {
+    console.log("APP DECISION", {
+      backendRunning,
+      plcConnected,
+      isLocal,
+      checked,
+      condition: backendRunning && plcConnected && isLocal,
+    });
+
+    if (isLocal) {
       console.log("Central Beckhoff server available");
       setServerSideRender(true);
       setRegisterClientOpen(false);
@@ -38,11 +46,10 @@ function App() {
     console.log("The server is on local machine");
     setServerSideRender(false);
 
-    // No saved PLC configuration -> ask user
-    if (!hasClient) {
+    if (!hasClient && !isLocal) {
       setRegisterClientOpen(true);
     }
-  }, [loaded, checked, hasClient, backendRunning, isLocal]);
+  }, [loaded, checked, hasClient, backendRunning, plcConnected, isLocal]);
 
   /*
   |--------------------------------------------------------------------------

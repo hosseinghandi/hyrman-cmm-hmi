@@ -8,9 +8,23 @@ import type {
   TrackingStats,
 } from "../types/dataLogger";
 
-const BECKHOFF_BACKEND = "http://192.168.0.11:3001";
-
-const getLocalBackend = () => {
+/*
+ * The Data Logger backend runs on the same machine/PLC
+ * as the HMI frontend.
+ *
+ * Example:
+ *
+ * HMI:     http://192.168.0.20
+ * Backend: http://192.168.0.20:3001
+ *
+ * Another PLC:
+ *
+ * HMI:     http://192.168.0.30
+ * Backend: http://192.168.0.30:3001
+ *
+ * No IP address needs to be hardcoded.
+ */
+const getBackendUrl = () => {
   return `${window.location.protocol}//${window.location.hostname}:3001`;
 };
 
@@ -39,7 +53,6 @@ export const useDataLogger = (
   const [error, setError] = useState<string | null>(null);
 
   const selectedIdRef = useRef<string | null>(null);
-
   const groupAddressIdsRef = useRef<string[]>(groupAddressIds);
 
   useEffect(() => {
@@ -51,18 +64,19 @@ export const useDataLogger = (
   }, [groupAddressIds]);
 
   /*
-   * Select backend.
+   * Backend runs on the same host as the HMI.
    *
-   * serverSideRendering === true
-   *     -> Beckhoff backend
-   *
-   * serverSideRendering === false
-   *     -> Local backend
+   * Example:
+   * HMI:     http://192.168.0.20
+   * Backend: http://192.168.0.20:3001
    */
   const backendUrl = useMemo(() => {
-    return serverSideRendering ? BECKHOFF_BACKEND : getLocalBackend();
-  }, [serverSideRendering]);
+    return getBackendUrl();
+  }, []);
 
+  /*
+   * WebSocket URL.
+   */
   const backendWsUrl = useMemo(() => {
     return getWebSocketUrl(backendUrl);
   }, [backendUrl]);
@@ -113,7 +127,9 @@ export const useDataLogger = (
 
         const result = await dataLoggerService.getTrackedAddresses(backendUrl);
 
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
 
         setAddresses(result);
 
@@ -129,7 +145,9 @@ export const useDataLogger = (
           return result[0]?.id ?? null;
         });
       } catch (error) {
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
 
         console.error("Failed to load data logger status:", error);
 
@@ -183,11 +201,15 @@ export const useDataLogger = (
           backendUrl,
         );
 
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
 
         setSamples(result);
       } catch (error) {
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
 
         console.error("Failed to load samples:", error);
 
@@ -231,11 +253,15 @@ export const useDataLogger = (
           }),
         );
 
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
 
         setSamplesByAddress(Object.fromEntries(entries));
       } catch (error) {
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
 
         console.error("Failed to load group samples:", error);
 
@@ -259,7 +285,7 @@ export const useDataLogger = (
   /*
    * Data Logger WebSocket.
    *
-   * The socket depends only on backendUrl.
+   * The socket depends only on backendWsUrl.
    */
   useEffect(() => {
     let cancelled = false;
@@ -267,20 +293,29 @@ export const useDataLogger = (
     const ws = new WebSocket(`${backendWsUrl}/ws`);
 
     ws.onopen = () => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
 
       console.log("Data Logger WebSocket connected:", `${backendWsUrl}/ws`);
     };
 
     ws.onmessage = (event) => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
 
       try {
         const message = JSON.parse(event.data);
         const data = message.data;
 
-        if (!data) return;
+        if (!data) {
+          return;
+        }
 
+        /*
+         * Data Logger error.
+         */
         if (message.type === "data-logger-error") {
           if (data.id !== selectedIdRef.current) {
             return;
@@ -291,6 +326,9 @@ export const useDataLogger = (
           return;
         }
 
+        /*
+         * New Data Logger value.
+         */
         if (message.type === "data-logger-value") {
           const newSample: HistorySample = {
             id: Date.now(),
@@ -324,13 +362,17 @@ export const useDataLogger = (
     };
 
     ws.onerror = (error) => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
 
       console.error("Data Logger WebSocket error:", error);
     };
 
     ws.onclose = () => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
 
       console.log("Data Logger WebSocket disconnected");
     };
@@ -378,6 +420,7 @@ export const useDataLogger = (
       throw error;
     }
   };
+
   /*
    * Remove tracking.
    *
@@ -494,6 +537,7 @@ export const useDataLogger = (
 
     backendUrl,
     backendWsUrl,
+
     serverSideRendering,
   };
 };
