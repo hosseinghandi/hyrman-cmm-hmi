@@ -4,6 +4,7 @@ interface ConnectionStatus {
   backend: boolean;
   plcConnected: boolean;
   isLocal: boolean;
+  clientName: string;
 }
 
 export function useCheckConnection() {
@@ -11,6 +12,9 @@ export function useCheckConnection() {
   const [plcConnected, setPlcConnected] = useState(false);
   const [isLocal, setIsLocal] = useState(false);
   const [checked, setChecked] = useState(false);
+  const [currentClientId, setcurrentClientId] = useState(
+    "ServerSide rendering",
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -32,6 +36,7 @@ export function useCheckConnection() {
         console.log("API status:", data);
 
         setBackendRunning(data.backend);
+        setcurrentClientId(data.clientName);
         setPlcConnected(data.plcConnected);
         setIsLocal(data.isLocal);
       } catch (error) {
@@ -63,5 +68,6 @@ export function useCheckConnection() {
     plcConnected,
     checked,
     isLocal,
+    currentClientId,
   };
 }

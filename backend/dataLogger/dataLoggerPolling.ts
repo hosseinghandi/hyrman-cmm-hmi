@@ -23,7 +23,9 @@ export function addDataLoggerAddress(address: string) {
   if (pollingAddresses.has(address)) {
     return;
   }
+
   pollingAddresses.add(address);
+
   console.log(`Data logger address added: ${address}`);
 }
 
@@ -51,7 +53,11 @@ export function stopDataLogger() {
  * It verifies:
  * 1. PLC is connected
  * 2. ADS address exists/readable
- * 3. Returned value is numeric
+ * 3. Returned value is numeric or boolean
+ *
+ * Boolean values are converted:
+ * true  -> 1
+ * false -> 0
  */
 export async function validateDataLoggerAddress(address: string) {
   if (!client) {
@@ -63,13 +69,18 @@ export async function validateDataLoggerAddress(address: string) {
 
     const value = result.value;
 
-    if (typeof value !== "number") {
+    if (typeof value !== "number" && typeof value !== "boolean") {
       throw new Error(
         `ADS address returned an unsupported value type: ${typeof value}`,
       );
     }
 
-    return value;
+    // Convert boolean to number
+    // true  -> 1
+    // false -> 0
+    const numericValue = typeof value === "boolean" ? Number(value) : value;
+
+    return numericValue;
   } catch (error) {
     if (error instanceof Error) {
       throw new Error(
@@ -144,10 +155,13 @@ async function readAndStore(address: string) {
     const value = result.value;
 
     /*
-     * ADS returned something other than
-     * a number.
+     * ADS can return:
+     * - number
+     * - boolean
+     *
+     * Everything else is unsupported.
      */
-    if (typeof value !== "number") {
+    if (typeof value !== "number" && typeof value !== "boolean") {
       sendToFrontend?.("data-logger-error", {
         id: trackedAddress.id,
         address,
@@ -160,17 +174,41 @@ async function readAndStore(address: string) {
     const timestamp = new Date().toISOString();
 
     /*
-     * Save to SQLite.
+     * ----------------------------------------
+     * CONVERT BOOLEAN TO NUMBER
+     * ----------------------------------------
+     *
+     * true  -> 1
+     * false -> 0
+     *
+     * Numbers stay unchanged.
      */
-    saveSample(trackedAddress.database, value);
+    const numericValue = typeof value === "boolean" ? Number(value) : value;
 
     /*
-     * Send live value to frontend.
+     * ----------------------------------------
+     * SAVE TO SQLITE
+     * ----------------------------------------
+     */
+    saveSample(trackedAddress.database, numericValue);
+
+    /*
+     * ----------------------------------------
+     * SEND TO FRONTEND
+     * ----------------------------------------
+     *
+     * IMPORTANT:
+     * Send numericValue, NOT the original
+     * boolean value.
+     *
+     * This prevents errors such as:
+     *
+     * currentValue.toFixed is not a function
      */
     sendToFrontend?.("data-logger-value", {
       id: trackedAddress.id,
       address,
-      value,
+      value: numericValue,
       timestamp,
     });
   } catch (error) {

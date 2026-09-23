@@ -18,7 +18,6 @@ import {
   addDataLoggerAddress,
   removeDataLoggerAddress,
   startDataLogger,
-  stopDataLogger,
   validateDataLoggerAddress,
 } from "./dataLogger/dataLoggerPolling.js";
 
@@ -268,6 +267,7 @@ app.get("/api/status", (_req, res) => {
     backend: true,
     plcConnected,
     isLocal: client?.connection.isLocal,
+    clientName: currentClientId,
   });
 });
 

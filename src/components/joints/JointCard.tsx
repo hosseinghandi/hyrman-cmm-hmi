@@ -104,7 +104,7 @@ export function JointCard({
               type="button"
               onClick={handleSettings}
               className={`
-              flex h-9 w-9
+              flex h-9 w-fit
               items-center justify-center
               rounded-lg
               text-slate-600

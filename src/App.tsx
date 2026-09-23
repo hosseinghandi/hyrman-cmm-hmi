@@ -18,7 +18,7 @@ function App() {
   const { clients, selectedClientId, hasClient, loaded, saveClient } =
     useClientsStorage();
 
-  const { backendRunning, checked, plcConnected, isLocal } =
+  const { backendRunning, checked, plcConnected, isLocal, currentClientId } =
     useCheckConnection();
 
   const [currentPage, setCurrentPage] = useState<AppPage>("axis-control");
@@ -85,7 +85,7 @@ function App() {
     <div className="mt-0 min-h-screen bg-[#1e1e1e] px-10 pt-4">
       <Header
         clients={clients}
-        selectedClientId={selectedClientId}
+        selectedClientId={selectedClientId ?? currentClientId}
         connected={machine.connected}
         currentPage={currentPage}
         onNavigate={setCurrentPage}

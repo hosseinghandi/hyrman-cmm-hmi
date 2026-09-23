@@ -211,6 +211,7 @@ app.get("/api/status", (_req, res) => {
         backend: true,
         plcConnected,
         isLocal: client?.connection.isLocal,
+        clientName: currentClientId,
     });
 });
 // ----------------------PLC Connection----------------------

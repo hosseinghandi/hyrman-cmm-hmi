@@ -20,6 +20,15 @@ interface ChartSeries {
   color: string;
 }
 
+interface HoveredPoint {
+  sample: HistorySample;
+  x: number;
+  y: number;
+  color: string;
+  seriesId?: string;
+  address?: string;
+}
+
 const COLORS = [
   "#16C69A",
   "#3B82F6",
@@ -44,6 +53,9 @@ const HistoryChart = ({
   const isGroupPresentation = groupIds.length > 0;
 
   const [selectedSeriesId, setSelectedSeriesId] = useState<string | null>(null);
+
+  const [hoveredPoint, setHoveredPoint] = useState<HoveredPoint | null>(null);
+
   const dataLimit = selectedRange;
 
   const fixedXAxisSamples = useRef<HistorySample[]>([]);
@@ -108,12 +120,9 @@ const HistoryChart = ({
 
         const actualMin = 0;
 
-        const actualMax =
-          values.length > 0
-            ? Math.max(...values) > 1
-              ? Math.max(...values) + Math.max(...values) / 2
-              : Math.max(...values)
-            : 1;
+        const maxValue = values.length > 0 ? Math.max(...values) : 1;
+
+        const actualMax = maxValue > 1 ? maxValue + maxValue / 2 : maxValue;
 
         const average =
           values.length > 0
@@ -274,10 +283,6 @@ const HistoryChart = ({
 
   /*
    * GROUP LINE POINTS
-   *
-   * Every line still uses its own scale internally.
-   * The selected line's scale is displayed on the
-   * left axis.
    */
   const getGroupPoints = (item: ChartSeries) => {
     const range = item.actualMax - item.actualMin;
@@ -285,7 +290,7 @@ const HistoryChart = ({
     const margin =
       range === 0 ? Math.max(Math.abs(item.actualMin) * 0.05, 1) : range * 0.05;
 
-    const minValue = item.actualMin - margin;
+    const minValue = 0;
 
     const maxValue = item.actualMax + margin;
 
@@ -302,6 +307,100 @@ const HistoryChart = ({
         return `${x},${y}`;
       })
       .join(" ");
+  };
+
+  /*
+   * GET SINGLE ADDRESS HOVER POINT
+   */
+  const getSingleHoverPoint = (
+    event: React.MouseEvent<SVGElement>,
+  ): HoveredPoint | null => {
+    if (orderedSamples.length === 0) {
+      return null;
+    }
+
+    const svg = event.currentTarget;
+    const rect = svg.getBoundingClientRect();
+
+    const mouseX = ((event.clientX - rect.left) / rect.width) * width;
+
+    const lastIndex = orderedSamples.length - 1;
+
+    const index =
+      lastIndex === 0 ? 0 : Math.round((mouseX / width) * lastIndex);
+
+    const clampedIndex = Math.max(0, Math.min(lastIndex, index));
+
+    const sample = orderedSamples[clampedIndex];
+
+    const x =
+      orderedSamples.length === 1
+        ? width / 2
+        : (clampedIndex / lastIndex) * width;
+
+    const y =
+      height -
+      ((sample.value - singleMinValue) / (singleMaxValue - singleMinValue)) *
+        height;
+
+    return {
+      sample,
+      x,
+      y,
+      color: "#16C69A",
+    };
+  };
+
+  /*
+   * GET GROUP HOVER POINT
+   */
+  const getGroupHoverPoint = (
+    event: React.MouseEvent<SVGElement>,
+    item: ChartSeries,
+  ): HoveredPoint | null => {
+    if (item.orderedSamples.length === 0) {
+      return null;
+    }
+
+    const svg = event.currentTarget;
+    const rect = svg.getBoundingClientRect();
+
+    const mouseX = ((event.clientX - rect.left) / rect.width) * width;
+
+    const lastIndex = item.orderedSamples.length - 1;
+
+    const index =
+      lastIndex === 0 ? 0 : Math.round((mouseX / width) * lastIndex);
+
+    const clampedIndex = Math.max(0, Math.min(lastIndex, index));
+
+    const sample = item.orderedSamples[clampedIndex];
+
+    const range = item.actualMax - item.actualMin;
+
+    const margin =
+      range === 0 ? Math.max(Math.abs(item.actualMin) * 0.05, 1) : range * 0.05;
+
+    const minValue = 0;
+
+    const maxValue = item.actualMax + margin;
+
+    const x =
+      item.orderedSamples.length === 1
+        ? width / 2
+        : (clampedIndex / lastIndex) * width;
+
+    const y =
+      height - ((sample.value - minValue) / (maxValue - minValue)) * height;
+
+    return {
+      sample,
+      x,
+      y,
+      color: item.color,
+      seriesId: item.id,
+      address: item.address,
+    };
   };
 
   /*
@@ -349,10 +448,6 @@ const HistoryChart = ({
 
   /*
    * LEFT Y AXIS GRID VALUES
-   *
-   * Group mode:
-   * these values always belong to the
-   * currently selected series.
    */
   const singleGridValues = [
     singleMaxValue,
@@ -377,11 +472,37 @@ const HistoryChart = ({
     : singleGridValues;
 
   const leftAxisWidth = getLeftAxisWidth(leftAxisValues);
+
   /*
    * OPACITY
    */
   const getSeriesOpacity = (id: string) =>
     !isGroupPresentation ? 1 : selectedSeriesId === id ? 1 : 0.28;
+
+  /*
+   * TOOLTIP POSITION
+   *
+   * Converts SVG coordinates into percentages
+   * inside the chart.
+   */
+  const getTooltipLeft = () => {
+    if (!hoveredPoint) {
+      return "50%";
+    }
+
+    const percentage = (hoveredPoint.x / width) * 100;
+
+    // Keep tooltip inside the chart.
+    if (percentage < 12) {
+      return "12%";
+    }
+
+    if (percentage > 88) {
+      return "88%";
+    }
+
+    return `${percentage}%`;
+  };
 
   return (
     <div className="rounded-lg border border-[#D7DDE2] bg-white p-4">
@@ -411,8 +532,7 @@ const HistoryChart = ({
               ),
             )}
           </div>
-
-          {/* CHART */}
+          {/* CHART AREA */}
           <div
             className="absolute bottom-7 top-1 right-0"
             style={{
@@ -423,6 +543,17 @@ const HistoryChart = ({
               viewBox={`0 0 ${width} ${height}`}
               preserveAspectRatio="none"
               className="h-full w-full overflow-visible"
+              onMouseLeave={() => setHoveredPoint(null)}
+              onMouseMove={(event) => {
+                /*
+                 * SINGLE SERIES
+                 */
+                if (!isGroupPresentation) {
+                  const point = getSingleHoverPoint(event);
+
+                  setHoveredPoint(point);
+                }
+              }}
             >
               <defs>
                 <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
@@ -432,13 +563,21 @@ const HistoryChart = ({
                 </linearGradient>
               </defs>
 
+              {/* ========================================= */}
               {/* SINGLE ADDRESS */}
+              {/* ========================================= */}
               {!isGroupPresentation && (
                 <>
+                  {/* Area */}
                   {orderedSamples.length > 0 && (
-                    <polygon points={singleArea} fill="url(#chartGradient)" />
+                    <polygon
+                      points={singleArea}
+                      fill="url(#chartGradient)"
+                      pointerEvents="none"
+                    />
                   )}
 
+                  {/* Line */}
                   {orderedSamples.length > 0 && (
                     <polyline
                       points={singleLine}
@@ -446,12 +585,32 @@ const HistoryChart = ({
                       stroke="#16C69A"
                       strokeWidth="2.5"
                       vectorEffect="non-scaling-stroke"
+                      pointerEvents="none"
+                    />
+                  )}
+
+                  {/* Large invisible hover area */}
+                  {orderedSamples.length > 0 && (
+                    <rect
+                      x="0"
+                      y="0"
+                      width={width}
+                      height={height}
+                      fill="transparent"
+                      className="cursor-pointer"
+                      onMouseMove={(event) => {
+                        const point = getSingleHoverPoint(event);
+
+                        setHoveredPoint(point);
+                      }}
                     />
                   )}
                 </>
               )}
 
+              {/* ========================================= */}
               {/* GROUP PRESENTATION */}
+              {/* ========================================= */}
               {isGroupPresentation &&
                 groupSeries.map((item) => {
                   const isSelected = selectedSeriesId === item.id;
@@ -463,9 +622,26 @@ const HistoryChart = ({
                         points={getGroupPoints(item)}
                         fill="none"
                         stroke="transparent"
-                        strokeWidth="12"
+                        strokeWidth="20"
                         vectorEffect="non-scaling-stroke"
                         className="cursor-pointer"
+                        onMouseMove={(event) => {
+                          const point = getGroupHoverPoint(event, item);
+
+                          setHoveredPoint(point);
+                        }}
+                        onMouseEnter={(event) => {
+                          const point = getGroupHoverPoint(event, item);
+
+                          setHoveredPoint(point);
+                        }}
+                        onMouseLeave={() => {
+                          /*
+                           * Don't immediately clear here.
+                           * The mouse can move from the hit area
+                           * to another series.
+                           */
+                        }}
                         onClick={() => setSelectedSeriesId(item.id)}
                       />
 
@@ -478,12 +654,119 @@ const HistoryChart = ({
                         strokeOpacity={getSeriesOpacity(item.id)}
                         vectorEffect="non-scaling-stroke"
                         className="cursor-pointer"
-                        onClick={() => setSelectedSeriesId(item.id)}
+                        pointerEvents="none"
                       />
                     </g>
                   );
                 })}
+
+              {/* ========================================= */}
+              {/* VERTICAL HOVER GUIDE */}
+              {/* ========================================= */}
+              {hoveredPoint && (
+                <line
+                  x1={hoveredPoint.x}
+                  x2={hoveredPoint.x}
+                  y1={0}
+                  y2={height}
+                  stroke="#000000"
+                  strokeWidth="1.2"
+                  strokeDasharray="4 4"
+                  vectorEffect="non-scaling-stroke"
+                  pointerEvents="none"
+                />
+              )}
             </svg>
+
+            {/* ========================================= */}
+            {/* PERFECT CIRCLE HOVER POINT */}
+            {/* ========================================= */}
+            {hoveredPoint && (
+              <div
+                className="
+        pointer-events-none
+        absolute
+        z-20
+        h-[10px]
+        w-[10px]
+        -translate-x-1/2
+        -translate-y-1/2
+        rounded-full
+        border-[2px]
+        bg-black
+        opacity-80
+      "
+                style={{
+                  left: `${(hoveredPoint.x / width) * 100}%`,
+                  top: `${(hoveredPoint.y / height) * 100}%`,
+                }}
+              />
+            )}
+
+            {/* ========================================= */}
+            {/* TOOLTIP */}
+            {/* ========================================= */}
+            {hoveredPoint && (
+              <div
+                className="
+                  pointer-events-none
+                  absolute
+                  top-30
+                  z-30
+                  min-w-fit
+                  -translate-x-1/2
+                  rounded-lg
+                  border
+                  border-[#D7DDE2]
+                  bg-white
+                  px-3
+                  py-2
+                  shadow-lg
+                "
+                style={{
+                  left: getTooltipLeft(),
+                }}
+              >
+                {/* Address in group mode */}
+                {isGroupPresentation && hoveredPoint.address && (
+                  <div
+                    className="
+              mb-1
+              truncate
+              text-xs
+              font-semibold
+              text-[#17202B]
+            "
+                  >
+                    {hoveredPoint.address}
+                  </div>
+                )}
+
+                {/* Value */}
+                <div className="flex items-center gap-2">
+                  <span
+                    className="
+            text-sm
+            font-semibold
+            text-[#17202B]
+          "
+                  >
+                    {formatValue(hoveredPoint.sample.value)}
+                  </span>
+                </div>
+
+                {/* Timestamp */}
+                <div
+                  className="
+                    mt-1
+                    text-[10px]
+                    text-[#718091]
+                  "
+                >
+                  {formatTime(hoveredPoint.sample.timestamp)}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* X AXIS */}
@@ -541,7 +824,6 @@ const HistoryChart = ({
                   <span
                     className={`
                       truncate text-[14px]
-                      text-bold
                       ${
                         isSelected
                           ? "font-semibold text-[#17202B]"

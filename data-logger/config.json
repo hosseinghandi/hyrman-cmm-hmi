@@ -13,6 +13,13 @@
       "enabled": true,
       "displayName": "temp1",
       "database": "gDevices.gJoints[1].axis1.rDriveThemperature.sqlite"
+    },
+    {
+      "id": "51081691-086d-4221-873c-c8f872db3499",
+      "address": "gDevices.gJoints[0].axis1.bPowerOnDone",
+      "enabled": true,
+      "displayName": "motor",
+      "database": "gDevices.gJoints[0].axis1.bPowerOnDone.sqlite"
     }
   ]
 }
