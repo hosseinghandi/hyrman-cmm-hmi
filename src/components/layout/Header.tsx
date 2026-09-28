@@ -6,7 +6,7 @@ import {
   UserIcon,
   DataBase,
   AxisIcon,
-  ActivityIcon, // Imported icon for sensors
+  CpuIcon,
 } from "../../utilits/getIcon";
 
 import { ClientSelector } from "./ClientSelector";
@@ -77,7 +77,6 @@ export function Header({
         {/* LOGO */}
         <div className="flex shrink-0 items-center gap-4">
           <RobotIcon />
-
           <span className="text-xl font-medium tracking-tight text-[#17202B]">
             Machine Control
           </span>
@@ -103,7 +102,7 @@ export function Header({
 
           {/* SENSORS */}
           <ActionButton
-            icon={<ActivityIcon />}
+            icon={<CpuIcon />}
             label="SENSORS"
             active={currentPage === "sensors"}
             onClick={() => onNavigate("sensors")}

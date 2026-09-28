@@ -67,7 +67,7 @@ function ChevronUpIcon({ className = "h-4 w-4" }: { className?: string }) {
       stroke-width="2"
       stroke-linecap="round"
       stroke-linejoin="round"
-      className="lucide lucide-chevron-up preview-icon"
+      className={`lucide lucide-chevron-up preview-icon ${className}`}
     >
       <path d="m18 15-6-6-6 6" />
     </svg>

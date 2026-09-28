@@ -13,16 +13,8 @@ import type {
  * as the HMI frontend.
  *
  * Example:
- *
  * HMI:     http://192.168.0.20
  * Backend: http://192.168.0.20:3001
- *
- * Another PLC:
- *
- * HMI:     http://192.168.0.30
- * Backend: http://192.168.0.30:3001
- *
- * No IP address needs to be hardcoded.
  */
 const getBackendUrl = () => {
   return `${window.location.protocol}//${window.location.hostname}:3001`;
@@ -30,9 +22,7 @@ const getBackendUrl = () => {
 
 const getWebSocketUrl = (backendUrl: string) => {
   const url = new URL(backendUrl);
-
   const protocol = url.protocol === "https:" ? "wss:" : "ws:";
-
   return `${protocol}//${url.host}`;
 };
 
@@ -63,23 +53,8 @@ export const useDataLogger = (
     groupAddressIdsRef.current = groupAddressIds;
   }, [groupAddressIds]);
 
-  /*
-   * Backend runs on the same host as the HMI.
-   *
-   * Example:
-   * HMI:     http://192.168.0.20
-   * Backend: http://192.168.0.20:3001
-   */
-  const backendUrl = useMemo(() => {
-    return getBackendUrl();
-  }, []);
-
-  /*
-   * WebSocket URL.
-   */
-  const backendWsUrl = useMemo(() => {
-    return getWebSocketUrl(backendUrl);
-  }, [backendUrl]);
+  const backendUrl = useMemo(() => getBackendUrl(), []);
+  const backendWsUrl = useMemo(() => getWebSocketUrl(backendUrl), [backendUrl]);
 
   /*
    * Load tracked addresses.
@@ -101,6 +76,11 @@ export const useDataLogger = (
           return currentSelectedId;
         }
 
+        // Avoid auto-selecting standard single item when viewing group mode
+        if (groupAddressIdsRef.current.length > 0) {
+          return null;
+        }
+
         return result[0]?.id ?? null;
       });
     } catch (error) {
@@ -115,7 +95,7 @@ export const useDataLogger = (
   };
 
   /*
-   * Load tracked addresses when backend changes.
+   * Initialize tracked addresses when backend URL changes.
    */
   useEffect(() => {
     let cancelled = false;
@@ -127,9 +107,7 @@ export const useDataLogger = (
 
         const result = await dataLoggerService.getTrackedAddresses(backendUrl);
 
-        if (cancelled) {
-          return;
-        }
+        if (cancelled) return;
 
         setAddresses(result);
 
@@ -138,16 +116,13 @@ export const useDataLogger = (
             (address) => address.id === currentSelectedId,
           );
 
-          if (stillExists) {
-            return currentSelectedId;
-          }
+          if (stillExists) return currentSelectedId;
+          if (groupAddressIdsRef.current.length > 0) return null;
 
           return result[0]?.id ?? null;
         });
       } catch (error) {
-        if (cancelled) {
-          return;
-        }
+        if (cancelled) return;
 
         console.error("Failed to load data logger status:", error);
 
@@ -201,15 +176,11 @@ export const useDataLogger = (
           backendUrl,
         );
 
-        if (cancelled) {
-          return;
-        }
+        if (cancelled) return;
 
         setSamples(result);
       } catch (error) {
-        if (cancelled) {
-          return;
-        }
+        if (cancelled) return;
 
         console.error("Failed to load samples:", error);
 
@@ -245,23 +216,20 @@ export const useDataLogger = (
 
     const loadGroupSamples = async () => {
       try {
+        setSamplesLoading(true);
+
         const entries = await Promise.all(
           groupAddressIds.map(async (id) => {
             const result = await dataLoggerService.getSamples(id, backendUrl);
-
             return [id, result] as const;
           }),
         );
 
-        if (cancelled) {
-          return;
-        }
+        if (cancelled) return;
 
         setSamplesByAddress(Object.fromEntries(entries));
       } catch (error) {
-        if (cancelled) {
-          return;
-        }
+        if (cancelled) return;
 
         console.error("Failed to load group samples:", error);
 
@@ -272,6 +240,10 @@ export const useDataLogger = (
             ? error.message
             : "Failed to load group samples",
         );
+      } finally {
+        if (!cancelled) {
+          setSamplesLoading(false);
+        }
       }
     };
 
@@ -283,9 +255,7 @@ export const useDataLogger = (
   }, [groupAddressIds, backendUrl]);
 
   /*
-   * Data Logger WebSocket.
-   *
-   * The socket depends only on backendWsUrl.
+   * Data Logger WebSocket listener.
    */
   useEffect(() => {
     let cancelled = false;
@@ -293,42 +263,25 @@ export const useDataLogger = (
     const ws = new WebSocket(`${backendWsUrl}/ws`);
 
     ws.onopen = () => {
-      if (cancelled) {
-        return;
-      }
-
+      if (cancelled) return;
       console.log("Data Logger WebSocket connected:", `${backendWsUrl}/ws`);
     };
 
     ws.onmessage = (event) => {
-      if (cancelled) {
-        return;
-      }
+      if (cancelled) return;
 
       try {
         const message = JSON.parse(event.data);
         const data = message.data;
 
-        if (!data) {
-          return;
-        }
+        if (!data) return;
 
-        /*
-         * Data Logger error.
-         */
         if (message.type === "data-logger-error") {
-          if (data.id !== selectedIdRef.current) {
-            return;
-          }
-
+          if (data.id !== selectedIdRef.current) return;
           setError(`Data Logger: ${data.error}`);
-
           return;
         }
 
-        /*
-         * New Data Logger value.
-         */
         if (message.type === "data-logger-value") {
           const newSample: HistorySample = {
             id: Date.now(),
@@ -336,16 +289,10 @@ export const useDataLogger = (
             value: data.value,
           };
 
-          /*
-           * Update selected address.
-           */
           if (data.id === selectedIdRef.current) {
             setSamples((currentSamples) => [...currentSamples, newSample]);
           }
 
-          /*
-           * Update group presentation.
-           */
           if (groupAddressIdsRef.current.includes(data.id)) {
             setSamplesByAddress((current) => ({
               ...current,
@@ -362,18 +309,12 @@ export const useDataLogger = (
     };
 
     ws.onerror = (error) => {
-      if (cancelled) {
-        return;
-      }
-
+      if (cancelled) return;
       console.error("Data Logger WebSocket error:", error);
     };
 
     ws.onclose = () => {
-      if (cancelled) {
-        return;
-      }
-
+      if (cancelled) return;
       console.log("Data Logger WebSocket disconnected");
     };
 
@@ -386,7 +327,11 @@ export const useDataLogger = (
   /*
    * Start tracking an address.
    */
-  const addTracking = async (address: string, displayName: string) => {
+  const addTracking = async (
+    address: string,
+    displayName: string,
+    groupIds: string[] = [],
+  ) => {
     try {
       setError(null);
 
@@ -394,6 +339,7 @@ export const useDataLogger = (
         address,
         displayName,
         backendUrl,
+        groupIds,
       );
 
       setAddresses((current) => {
@@ -423,10 +369,37 @@ export const useDataLogger = (
   };
 
   /*
+   * Update address groups on backend and local state.
+   */
+  const updateAddressGroups = async (id: string, groupIds: string[]) => {
+    try {
+      setError(null);
+
+      const updatedAddress = await dataLoggerService.updateAddressGroups(
+        id,
+        groupIds,
+        backendUrl,
+      );
+
+      setAddresses((current) =>
+        current.map((item) => (item.id === id ? updatedAddress : item)),
+      );
+    } catch (error) {
+      console.error("Failed to update address groups:", error);
+
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Failed to update address groups";
+
+      setError(message);
+
+      throw error;
+    }
+  };
+
+  /*
    * Remove tracking.
-   *
-   * This removes the address and
-   * deletes its SQLite database.
    */
   const removeTracking = async (address: string) => {
     try {
@@ -446,16 +419,13 @@ export const useDataLogger = (
         );
 
         setSelectedId(remainingAddresses[0]?.id ?? null);
-
         setSamples([]);
       }
 
       if (removedAddress) {
         setSamplesByAddress((current) => {
           const next = { ...current };
-
           delete next[removedAddress.id];
-
           return next;
         });
       }
@@ -474,11 +444,8 @@ export const useDataLogger = (
   /*
    * Select address.
    */
-  const selectAddress = (id: string) => {
-    if (id === selectedId) {
-      return;
-    }
-
+  const selectAddress = (id: string | null) => {
+    if (id === selectedId) return;
     setSelectedId(id);
   };
 
@@ -495,7 +462,7 @@ export const useDataLogger = (
   const stats: TrackingStats = useMemo(() => {
     if (samples.length === 0) {
       return {
-        currentValue: 0,
+        avg: 0,
         minimum: 0,
         maximum: 0,
         totalSamples: 0,
@@ -504,9 +471,11 @@ export const useDataLogger = (
     }
 
     const values = samples.map((sample) => sample.value);
+    const getAverage = (arr: number[]) =>
+      arr.reduce((sum, value) => sum + value, 0) / arr.length;
 
     return {
-      currentValue: values[values.length - 1],
+      avg: getAverage(values),
       minimum: Math.min(...values),
       maximum: Math.max(...values),
       totalSamples: values.length,
@@ -531,6 +500,7 @@ export const useDataLogger = (
 
     selectAddress,
     addTracking,
+    updateAddressGroups,
     removeTracking,
     clearError,
 

@@ -13,7 +13,7 @@ export interface HistorySample {
 }
 
 export interface TrackingStats {
-  currentValue: number;
+  avg: number;
   minimum: number;
   maximum: number;
   totalSamples: number;

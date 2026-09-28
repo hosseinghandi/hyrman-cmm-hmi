@@ -7,8 +7,8 @@ interface TrackingStatsProps {
 const TrackingStats = ({ stats }: TrackingStatsProps) => {
   const cards = [
     {
-      label: "Current",
-      value: stats.currentValue.toFixed(1),
+      label: "Avg",
+      value: stats.avg.toFixed(1),
     },
     {
       label: "Minimum",

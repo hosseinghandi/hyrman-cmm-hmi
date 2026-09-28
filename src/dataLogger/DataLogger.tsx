@@ -5,15 +5,21 @@ import { useDataLogger } from "../hooks/useDataLogger";
 import DataLoggerErrorDialog from "./DataLoggerErrorDialog";
 import HistoryChart from "./HistoryChart";
 import RecentSamples from "./RecentSamples";
-import TrackedAddresses from "./TrackedAddresses";
+import TrackedAddresses, { type AddressGroup } from "./TrackedAddresses";
 
 interface DataLoggerProps {
   serverSideRender: boolean;
 }
 
 const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
-  const [groupAddressIds, setGroupAddressIds] = useState<string[]>([]);
+  // Multi-group and View Selection State
+  const [groups, setGroups] = useState<AddressGroup[]>([]);
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [dataLimit, setDataLimit] = useState<50 | 100>(50);
+
+  // Retrieve active group address IDs for Hook queries
+  const activeGroup = groups.find((g) => g.id === selectedGroupId);
+  const activeGroupAddressIds = activeGroup ? activeGroup.addressIds : [];
 
   const {
     addresses,
@@ -28,11 +34,35 @@ const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
     addTracking,
     removeTracking,
     clearError,
-  } = useDataLogger(groupAddressIds, serverSideRender);
+  } = useDataLogger(activeGroupAddressIds, serverSideRender);
 
-  const handleGroupPresentationChange = (ids: string[]) => {
-    setGroupAddressIds(ids);
+  // Group Management Actions
+  const handleSelectGroup = (groupId: string) => {
+    setSelectedGroupId(groupId);
   };
+
+  const handleCreateGroup = (name: string, addressIds: string[]) => {
+    const newGroup: AddressGroup = {
+      id: `group-${Date.now()}`,
+      name,
+      addressIds,
+    };
+    setGroups((prev) => [...prev, newGroup]);
+    setSelectedGroupId(newGroup.id);
+  };
+
+  const handleDeleteGroup = (groupId: string) => {
+    setGroups((prev) => prev.filter((g) => g.id !== groupId));
+    if (selectedGroupId === groupId) {
+      setSelectedGroupId(null);
+    }
+  };
+
+  // Determine current main view display target
+  const displayTitle = activeGroup
+    ? activeGroup.name
+    : selectedAddress?.displayName;
+  const isGroupActive = Boolean(selectedGroupId && activeGroup);
 
   return (
     <div className="flex h-[calc(100vh-8rem)] min-h-0 gap-3 overflow-hidden">
@@ -40,12 +70,18 @@ const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
       <TrackedAddresses
         addresses={addresses}
         selectedId={selectedId}
-        onSelect={selectAddress}
+        onSelect={(id) => {
+          setSelectedGroupId(null); // Clear active group selection when picking a single item
+          selectAddress(id);
+        }}
         onAdd={addTracking}
         onRemove={removeTracking}
         stats={stats}
-        groupAddressIds={groupAddressIds}
-        onGroupPresentationChange={handleGroupPresentationChange}
+        groups={groups}
+        selectedGroupId={selectedGroupId}
+        onSelectGroup={handleSelectGroup}
+        onCreateGroup={handleCreateGroup}
+        onDeleteGroup={handleDeleteGroup}
       />
 
       {/* RIGHT */}
@@ -56,47 +92,59 @@ const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
           </section>
         )}
 
-        {!loading && !selectedAddress && (
+        {!loading && !selectedAddress && !isGroupActive && (
           <section className="flex flex-1 items-center justify-center rounded-lg border border-[#D7DDE2] bg-[#F9FAFA]">
             <div className="text-center">
               <p className="text-sm font-medium text-[#526577]">
-                No tracked addresses
+                No tracked addresses or groups selected
               </p>
-
               <p className="mt-1 text-xs text-[#8A99A8]">
-                Enter an ADS address and click Add to start tracking.
+                Select a single address or a group from the side panel to view
+                tracking data.
               </p>
             </div>
           </section>
         )}
 
-        {!loading && selectedAddress && (
+        {!loading && (selectedAddress || isGroupActive) && (
           <div className="flex min-h-0 flex-1 flex-col gap-3">
             {/* GRAPH */}
             <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[#D7DDE2] bg-[#F9FAFA]">
               {/* HEADER */}
               <div className="flex min-h-[62px] shrink-0 items-center gap-3 border-b border-[#D7DDE2] px-4 py-3">
-                <div className="flex flex-1 flex-row gap-4 items-center">
-                  <h1 className="min-w-0  truncate text-[16px] font-semibold text-[#17202B]">
-                    {selectedAddress.displayName}
+                <div className="flex flex-1 flex-row items-center gap-4">
+                  <h1 className="min-w-0 truncate text-[16px] font-semibold text-[#17202B]">
+                    {displayTitle}
                   </h1>
-                  <div className="flex flex-row shrink-0 items-center gap-2">
-                    <span
-                      className={`h-2 w-2 rounded-full ${
-                        selectedAddress.enabled ? "bg-[#45C9A8]" : "bg-gray-400"
-                      }`}
-                    />
-                    <span
-                      className={`text-xs ${
-                        selectedAddress.enabled
-                          ? "text-[#4D9A86]"
-                          : "text-gray-500"
-                      }`}
-                    >
-                      {selectedAddress.enabled ? "Tracking" : "Disabled"}
+
+                  {!isGroupActive && selectedAddress && (
+                    <div className="flex shrink-0 flex-row items-center gap-2">
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          selectedAddress.enabled
+                            ? "bg-[#45C9A8]"
+                            : "bg-gray-400"
+                        }`}
+                      />
+                      <span
+                        className={`text-xs ${
+                          selectedAddress.enabled
+                            ? "text-[#4D9A86]"
+                            : "text-gray-500"
+                        }`}
+                      >
+                        {selectedAddress.enabled ? "Tracking" : "Disabled"}
+                      </span>
+                    </div>
+                  )}
+
+                  {isGroupActive && (
+                    <span className="rounded bg-[#EAF7F3] px-2 py-0.5 text-xs font-medium text-[#10B78D]">
+                      Group View ({activeGroup?.addressIds.length} items)
                     </span>
-                  </div>
+                  )}
                 </div>
+
                 <div className="flex shrink-0 items-center justify-end gap-2 text-xs text-[#718091]">
                   <label htmlFor="history-data-limit">Show last</label>
                   <select
@@ -124,8 +172,8 @@ const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
               </div>
             </section>
 
-            {/* RECENT SAMPLES */}
-            {groupAddressIds.length === 0 && (
+            {/* RECENT SAMPLES (Hidden when viewing a group) */}
+            {!isGroupActive && (
               <div className="min-h-0 flex-1 overflow-hidden">
                 <RecentSamples samples={samples} />
               </div>

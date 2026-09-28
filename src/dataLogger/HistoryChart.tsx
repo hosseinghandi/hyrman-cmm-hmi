@@ -175,6 +175,13 @@ const HistoryChart = ({
   );
 
   /*
+   * CHECK IF THERE IS ANY DATA TO SHOW
+   */
+  const hasData = isGroupPresentation
+    ? groupSeries.length > 0
+    : orderedSamples.length > 0;
+
+  /*
    * KEEP SINGLE-ADDRESS X AXIS STABLE
    */
   useEffect(() => {
@@ -503,6 +510,19 @@ const HistoryChart = ({
 
     return `${percentage}%`;
   };
+
+  /*
+   * RENDER EMPTY STATE IF NO SAMPLES ARE AVAILABLE
+   */
+  if (!hasData) {
+    return (
+      <div className="flex h-[280px] w-full flex-col items-center justify-center rounded-lg border border-[#D7DDE2] bg-white p-4">
+        <span className="text-sm text-gray-400">
+          Still there is No data available to track
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-lg border border-[#D7DDE2] bg-white p-4">

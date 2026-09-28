@@ -1,25 +1,3 @@
 {
-  "addresses": [
-    {
-      "id": "5ef9de1c-ed53-404f-b694-39aae62a6fe0",
-      "address": "gDevices.gJoints[0].axis1.rDriveThemperature",
-      "enabled": true,
-      "displayName": "temp_test",
-      "database": "gDevices.gJoints[0].axis1.rDriveThemperature.sqlite"
-    },
-    {
-      "id": "6705c3b7-2f67-485d-9aa9-edcf54bbdeb5",
-      "address": "gDevices.gJoints[1].axis1.rDriveThemperature",
-      "enabled": true,
-      "displayName": "temp1_test",
-      "database": "gDevices.gJoints[1].axis1.rDriveThemperature.sqlite"
-    },
-    {
-      "id": "51081691-086d-4221-873c-c8f872db3499",
-      "address": "gDevices.gJoints[0].axis1.bPowerOnDone",
-      "enabled": true,
-      "displayName": "motor_test",
-      "database": "gDevices.gJoints[0].axis1.bPowerOnDone.sqlite"
-    }
-  ]
+  "addresses": []
 }

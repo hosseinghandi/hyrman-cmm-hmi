@@ -17,6 +17,7 @@ export const dataLoggerService = {
     address: string,
     displayName: string,
     backendUrl: string,
+    groupIds: string[] = [],
   ): Promise<TrackedAddress> {
     const response = await fetch(
       `${backendUrl}/api/data-logger/start-tracking`,
@@ -28,6 +29,7 @@ export const dataLoggerService = {
         body: JSON.stringify({
           address,
           displayName,
+          groupIds,
         }),
       },
     );
@@ -36,6 +38,36 @@ export const dataLoggerService = {
       const result = await response.json();
 
       throw new Error(result.error || "Failed to start tracking");
+    }
+
+    const result = await response.json();
+
+    return result.data;
+  },
+
+  async updateAddressGroups(
+    id: string,
+    groupIds: string[],
+    backendUrl: string,
+  ): Promise<TrackedAddress> {
+    const response = await fetch(
+      `${backendUrl}/api/data-logger/update-groups`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          id,
+          groupIds,
+        }),
+      },
+    );
+
+    if (!response.ok) {
+      const result = await response.json();
+
+      throw new Error(result.error || "Failed to update address groups");
     }
 
     const result = await response.json();

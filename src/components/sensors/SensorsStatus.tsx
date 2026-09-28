@@ -177,6 +177,21 @@ interface SensorCardProps {
   isExpanded: boolean;
 }
 
+export const createBitsForCommandEcho = (value?: number): SensorBitFlags => {
+  const safeValue = value ?? 0;
+
+  return {
+    bBit1: Boolean(safeValue & (1 << 7)), // Bit 7 (MSB / leftmost bit)
+    bBit2: Boolean(safeValue & (1 << 6)), // Bit 6
+    bBit3: Boolean(safeValue & (1 << 5)), // Bit 5
+    bBit4: Boolean(safeValue & (1 << 4)), // Bit 4
+    bBit5: Boolean(safeValue & (1 << 3)), // Bit 3
+    bBit6: Boolean(safeValue & (1 << 2)), // Bit 2
+    bBit7: Boolean(safeValue & (1 << 1)), // Bit 1
+    bBit8: Boolean(safeValue & (1 << 0)), // Bit 0 (LSB / rightmost bit)
+  };
+};
+
 const SensorCard: React.FC<SensorCardProps> = ({ title, data, isExpanded }) => {
   if (!data) {
     return (
@@ -202,14 +217,14 @@ const SensorCard: React.FC<SensorCardProps> = ({ title, data, isExpanded }) => {
         {/* Header Metadata (Font size boosted to ~15px) */}
         <div className="flex items-center gap-4 text-[14px] text-slate-600">
           <div className="flex items-center gap-1.5">
+            <span className="text-[13px] font-medium text-slate-500">
+              Emergency status
+            </span>
             <span
               className={`w-2.5 h-2.5 rounded-full ${
-                data.byEmergency ? "bg-red-500" : "bg-emerald-500"
+                !data.byEmergency ? "bg-red-500" : "bg-emerald-500"
               }`}
             />
-            <span className="text-[13px] font-medium text-slate-500">
-              {data.byEmergency ? "Emergency" : "Normal Operation"}
-            </span>
           </div>
 
           <span>
@@ -234,7 +249,8 @@ const SensorCard: React.FC<SensorCardProps> = ({ title, data, isExpanded }) => {
           <span className="flex items-center gap-1">
             temp:{" "}
             <strong className="text-slate-800">
-              {(data.iThemperature ?? 0).toFixed(1)} °C
+              {(data.iThemperature ? data.iThemperature / 100 : 0).toFixed(2)}{" "}
+              °C
             </strong>
           </span>
         </div>
@@ -256,28 +272,28 @@ const SensorCard: React.FC<SensorCardProps> = ({ title, data, isExpanded }) => {
               <div className="flex flex-col gap-0.5">
                 <DataRow
                   label="Accel X"
-                  value={`${(data.fAccelerationX ?? 0).toFixed(4)} g`}
+                  value={`${(data.fAccelerationX ?? 0).toFixed(0)} mg`}
                 />
                 <DataRow
                   label="Accel Y"
-                  value={`${(data.fAccelerationY ?? 0).toFixed(4)} g`}
+                  value={`${(data.fAccelerationY ?? 0).toFixed(0)} mg`}
                 />
                 <DataRow
                   label="Accel Z"
-                  value={`${(data.fAccelerationZ ?? 0).toFixed(4)} g`}
+                  value={`${(data.fAccelerationZ ?? 0).toFixed(0)} mg`}
                 />
                 <div className="my-1 border-t border-slate-200" />
                 <DataRow
                   label="Avg Accel X"
-                  value={`${(data.fAvgAccelerationX ?? 0).toFixed(4)} g`}
+                  value={`${(data.fAvgAccelerationX ?? 0).toFixed(0)} mg`}
                 />
                 <DataRow
                   label="Avg Accel Y"
-                  value={`${(data.fAvgAccelerationY ?? 0).toFixed(4)} g`}
+                  value={`${(data.fAvgAccelerationY ?? 0).toFixed(0)} mg`}
                 />
                 <DataRow
                   label="Avg Accel Z"
-                  value={`${(data.fAvgAccelerationZ ?? 0).toFixed(4)} g`}
+                  value={`${(data.fAvgAccelerationZ ?? 0).toFixed(0)} mg`}
                 />
               </div>
             </div>
@@ -294,11 +310,11 @@ const SensorCard: React.FC<SensorCardProps> = ({ title, data, isExpanded }) => {
                 <div className="flex flex-col gap-0.5">
                   <DataRow
                     label="24V Current"
-                    value={`${(data.iCurrent24 ?? 0).toFixed(3)} A`}
+                    value={`${(data.iCurrent24 ? data.iCurrent24 / 100 : 0).toFixed(2)} A`}
                   />
                   <DataRow
                     label="24V Tension"
-                    value={`${(data.iTension24 ?? 0).toFixed(3)} V`}
+                    value={`${(data.iTension24 ? data.iTension24 / 100 : 0).toFixed(2)} V`}
                   />
                 </div>
               </div>
@@ -313,11 +329,11 @@ const SensorCard: React.FC<SensorCardProps> = ({ title, data, isExpanded }) => {
                 <div className="flex flex-col gap-0.5">
                   <DataRow
                     label="Oil Press 1"
-                    value={`${(data.iOilPressure1 ?? 0).toFixed(3)} bar`}
+                    value={`${(data.iOilPressure1 ? data.iOilPressure1 / 100 : 0).toFixed(2)} bar`}
                   />
                   <DataRow
                     label="Oil Press 2"
-                    value={`${(data.iOilPressure2 ?? 0).toFixed(3)} bar`}
+                    value={`${(data.iOilPressure2 ? data.iOilPressure2 / 100 : 0).toFixed(2)} bar`}
                   />
                 </div>
               </div>
@@ -335,11 +351,11 @@ const SensorCard: React.FC<SensorCardProps> = ({ title, data, isExpanded }) => {
             <div className="w-1/2 flex flex-row justify-between gap-5 bg-[#F8FAFC] px-3 py-1 rounded border border-slate-100">
               <DataRow
                 label="Analog 1"
-                value={`${(data.iAnalog1 ?? 0).toFixed(3)} V`}
+                value={`${(data.iAnalog1 ? data.iAnalog1 / 100 : 0).toFixed(2)} V`}
               />
               <DataRow
                 label="Analog 2"
-                value={`${(data.iAnalog2 ?? 0).toFixed(3)} V`}
+                value={`${(data.iAnalog2 ? data.iAnalog2 / 100 : 0).toFixed(2)} V`}
               />
             </div>
           </div>
@@ -354,7 +370,11 @@ const SensorCard: React.FC<SensorCardProps> = ({ title, data, isExpanded }) => {
             </div>
 
             <div className="flex flex-col gap-2 pt-1">
-              <CircleBitRow label="Command Echo" val={data.byCmdEcho} />
+              <CircleBitRow
+                label="Command Echo"
+                flags={createBitsForCommandEcho(data.byCmdEcho)}
+                val={data.byCmdEcho?.toString(2).padStart(8, "0")}
+              />
               <CircleBitRow label="Status Flags" flags={data.aryStatusFlags} />
               <CircleBitRow label="DIP Switches" flags={data.aryDipSwitch} />
               <CircleBitRow label="Digital Inputs" flags={data.aryInputs} />
@@ -381,7 +401,7 @@ const DataRow = ({ label, value }: { label: string; value: string }) => (
 interface CircleBitRowProps {
   label: string;
   flags?: SensorBitFlags;
-  val?: number;
+  val?: number | string;
 }
 
 const CircleBitRow: React.FC<CircleBitRowProps> = ({ label, flags, val }) => {
