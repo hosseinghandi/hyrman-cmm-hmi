@@ -9,6 +9,8 @@ import { useCheckConnection } from "./hooks/useCheckConnection";
 
 import type { AppPage } from "../src/components/layout/Header";
 import DataLogger from "./dataLogger/DataLogger";
+import { SensorsStatus } from "./components/sensors/SensorsStatus";
+import { AlertOctagonIcon } from "./utilits/getIcon";
 
 function App() {
   const [registerClientOpen, setRegisterClientOpen] = useState(false);
@@ -77,7 +79,29 @@ function App() {
 
   /*
   |--------------------------------------------------------------------------
-  | RENDER
+  | RENDER PAGE CONTENT
+  |--------------------------------------------------------------------------
+  */
+  const renderPageContent = () => {
+    switch (currentPage) {
+      case "axis-control":
+        return <JointGrid PLCData={machine.plcData} />;
+      case "sensors":
+        return (
+          <SensorsStatus
+            sensorsData={machine.plcData.sensors}
+            connected={machine.connected}
+          />
+        );
+      case "data-logger":
+      default:
+        return <DataLogger serverSideRender={serverSideRender} />;
+    }
+  };
+
+  /*
+  |--------------------------------------------------------------------------
+  | RENDER MAIN LAYOUT
   |--------------------------------------------------------------------------
   */
 
@@ -85,7 +109,8 @@ function App() {
     <div className="mt-0 min-h-screen bg-[#1e1e1e] px-10 pt-4">
       <Header
         clients={clients}
-        selectedClientId={selectedClientId ?? currentClientId}
+        selectedClientId={selectedClientId}
+        serverClinetName={currentClientId}
         connected={machine.connected}
         currentPage={currentPage}
         onNavigate={setCurrentPage}
@@ -104,19 +129,7 @@ function App() {
           <div className="flex min-h-[400px] items-center justify-center p-6">
             <div className="w-full max-w-lg rounded-xl border border-red-300 bg-red-50 p-6 text-center shadow-sm">
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-100">
-                <svg
-                  className="h-7 w-7 text-red-600"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M12 9v4m0 4h.01M10.29 3.86l-7.82 14a2 2 0 001.75 2.98h15.56a2 2 0 001.75-2.98l-7.82-14-3.5 0z"
-                  />
-                </svg>
+                <AlertOctagonIcon className="h-7 w-7 text-red-600" />
               </div>
 
               <h2 className="text-lg font-semibold text-red-800">
@@ -159,15 +172,13 @@ function App() {
           <div className="fixed inset-0 flex items-center justify-center">
             <div className="h-10 w-10 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600" />
           </div>
-        ) : /*
+        ) : (
+          /*
         |--------------------------------------------------------------------------
         | PLC DATA AVAILABLE
         |--------------------------------------------------------------------------
         */
-        currentPage === "axis-control" ? (
-          <JointGrid PLCData={machine.plcData} />
-        ) : (
-          <DataLogger serverSideRender={serverSideRender} />
+          renderPageContent()
         )}
       </main>
 

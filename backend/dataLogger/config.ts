@@ -36,13 +36,11 @@ function ensureConfig() {
 
 export function getConfig(): DataLoggerConfig {
   ensureConfig();
-
   return JSON.parse(fs.readFileSync(CONFIG_PATH, "utf-8"));
 }
 
 export function saveConfig(config: DataLoggerConfig) {
   ensureConfig();
-
   fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2), "utf-8");
 }
 

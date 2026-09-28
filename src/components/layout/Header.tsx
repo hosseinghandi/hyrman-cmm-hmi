@@ -6,18 +6,20 @@ import {
   UserIcon,
   DataBase,
   AxisIcon,
+  ActivityIcon, // Imported icon for sensors
 } from "../../utilits/getIcon";
 
 import { ClientSelector } from "./ClientSelector";
 
 import type { ClientFormData } from "../../types/form";
 
-export type AppPage = "axis-control" | "data-logger";
+export type AppPage = "axis-control" | "data-logger" | "sensors";
 
 interface HeaderProps {
   clients: ClientFormData[];
   selectedClientId: string;
   connected: boolean;
+  serverClinetName: string;
 
   currentPage: AppPage;
   onNavigate: (page: AppPage) => void;
@@ -64,6 +66,7 @@ export function Header({
   selectedClientId,
   connected,
   currentPage,
+  serverClinetName,
   onNavigate,
   onRegisterClient,
   onResetError,
@@ -98,6 +101,14 @@ export function Header({
             onClick={() => onNavigate("data-logger")}
           />
 
+          {/* SENSORS */}
+          <ActionButton
+            icon={<ActivityIcon />}
+            label="SENSORS"
+            active={currentPage === "sensors"}
+            onClick={() => onNavigate("sensors")}
+          />
+
           <div className="mx-8 h-7 w-px bg-gray-400" />
 
           {/* REGISTER CLIENT */}
@@ -121,6 +132,7 @@ export function Header({
         <div className="ml-auto flex items-center gap-3">
           <ClientSelector
             clients={clients}
+            serverClinetName={serverClinetName}
             selectedClientId={selectedClientId}
             connected={connected}
           />

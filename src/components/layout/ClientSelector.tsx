@@ -3,12 +3,14 @@ import type { ClientFormData } from "../../types/form";
 interface ClientSelectorProps {
   clients: ClientFormData[];
   selectedClientId: string;
+  serverClinetName: string;
   connected: boolean;
 }
 
 export function ClientSelector({
   clients,
   selectedClientId,
+  serverClinetName,
   connected,
 }: ClientSelectorProps) {
   const selectedClient = clients.find(
@@ -38,7 +40,11 @@ export function ClientSelector({
         {selectedClient ? (
           <div className="text-lg text-bold">{selectedClient.name}</div>
         ) : (
-          <div className="text-[11px] text-gray-400">No client registered</div>
+          <div className="text-[11px] text-gray-400">
+            {serverClinetName
+              ? `ServerOn:${serverClinetName}`
+              : "No client registered"}
+          </div>
         )}
       </div>
     </div>
