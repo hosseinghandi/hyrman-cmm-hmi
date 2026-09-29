@@ -10,7 +10,6 @@ interface ClientSelectorProps {
 export function ClientSelector({
   clients,
   selectedClientId,
-  serverClinetName,
   connected,
 }: ClientSelectorProps) {
   const selectedClient = clients.find(
@@ -41,9 +40,7 @@ export function ClientSelector({
           <div className="text-lg text-bold">{selectedClient.name}</div>
         ) : (
           <div className="text-[11px] text-gray-400">
-            {serverClinetName
-              ? `ServerOn:${serverClinetName}`
-              : "No client registered"}
+            {!selectedClient ? `On Server 3001` : "No client registered"}
           </div>
         )}
       </div>

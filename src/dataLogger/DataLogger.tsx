@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { useDataLogger } from "../hooks/useDataLogger";
 
@@ -14,7 +14,7 @@ interface DataLoggerProps {
 const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
   // Multi-group Selection and View State
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
-  const [dataLimit, setDataLimit] = useState<50 | 100>(50);
+  const [dataLimit, setDataLimit] = useState<number>(50);
 
   const {
     addresses,
@@ -79,6 +79,26 @@ const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
     : selectedAddress?.displayName;
   const isGroupActive = Boolean(selectedGroupId && activeGroup);
 
+  // Calculate the total number of available samples based on active selection
+  const maxAvailableSamples = useMemo(() => {
+    if (isGroupActive) {
+      // Return maximum sample count across all group member addresses
+      const counts = Object.values(samplesByAddress).map(
+        (arr) => arr?.length || 0,
+      );
+      return Math.max(...counts, 0);
+    }
+    return samples?.length || 0;
+  }, [isGroupActive, samplesByAddress, samples]);
+
+  // Set lower and upper bounds for the slider
+  const minSliderVal = 10;
+  const maxSliderVal = Math.max(maxAvailableSamples, minSliderVal);
+  const currentSliderVal = Math.min(
+    Math.max(dataLimit, minSliderVal),
+    maxSliderVal,
+  );
+
   return (
     <div className="flex h-[calc(100vh-8rem)] min-h-0 gap-3 overflow-hidden">
       {/* LEFT */}
@@ -127,7 +147,7 @@ const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
             {/* GRAPH */}
             <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[#D7DDE2] bg-[#F9FAFA]">
               {/* HEADER */}
-              <div className="flex min-h-[62px] shrink-0 items-center gap-3 border-b border-[#D7DDE2] px-4 py-3">
+              <div className="flex min-h-[62px] shrink-0 items-center justify-between gap-3 border-b border-[#D7DDE2] px-4 py-3">
                 <div className="flex flex-1 flex-row items-center gap-4">
                   <h1 className="min-w-0 truncate text-[16px] font-semibold text-[#17202B]">
                     {displayTitle}
@@ -161,26 +181,46 @@ const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
                   )}
                 </div>
 
-                <div className="flex shrink-0 items-center justify-end gap-2 text-xs text-[#718091]">
-                  <label htmlFor="history-data-limit">Show last</label>
-                  <select
-                    id="history-data-limit"
-                    value={dataLimit}
-                    onChange={(event) =>
-                      setDataLimit(Number(event.target.value) as 50 | 100)
-                    }
-                    className="rounded border border-[#D7DDE2] bg-white px-2 py-1 text-[#526577]"
-                  >
-                    <option value={50}>50</option>
-                    <option value={100}>100</option>
-                  </select>
+                {/* SLIDER CONTROL */}
+                <div className="flex shrink-0 items-center gap-3 rounded-lg border border-[#D7DDE2] bg-white px-3 py-1.5 shadow-2xs">
+                  <div className="flex flex-row gap-3">
+                    <span className="text-[11px] font-medium text-[#718091]">
+                      Display Samples
+                    </span>
+                    <span className="text-xs font-bold text-[#17202B]">
+                      {currentSliderVal}{" "}
+                      <span className="text-[10px] font-normal text-[#8A99A8]">
+                        / {maxAvailableSamples}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="text-gray-300">|</div>
+                  <div className="flex flex-row items-center gap-0.5">
+                    <div className="flex justify-between text-[12px] text-[#A0AEC0]">
+                      <span>{minSliderVal}</span>
+                    </div>
+                    <input
+                      id="history-data-limit-slider"
+                      type="range"
+                      min={minSliderVal}
+                      max={maxSliderVal}
+                      value={currentSliderVal}
+                      disabled={maxAvailableSamples === 0}
+                      onChange={(e) => setDataLimit(Number(e.target.value))}
+                      className="h-1.5 w-28 sm:w-36 cursor-pointer appearance-none rounded-lg 
+                      bg-[#E2E8F0] accent-[#10B78D] disabled:cursor-not-allowed disabled:opacity-50"
+                    />
+                    <div className="flex justify-between text-[12px] text-[#A0AEC0]">
+                      <span>{maxSliderVal}</span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
               {/* GRAPH */}
               <div className="min-h-0 flex-1 p-4">
                 <HistoryChart
-                  selectedRange={dataLimit}
+                  selectedRange={currentSliderVal}
                   samples={samples}
                   samplesByAddress={samplesByAddress}
                   addresses={addresses}
@@ -191,7 +231,10 @@ const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
             {/* RECENT SAMPLES (Hidden when viewing a group) */}
             {!isGroupActive && (
               <div className="min-h-0 flex-1 overflow-hidden">
-                <RecentSamples selectedRange={dataLimit} samples={samples} />
+                <RecentSamples
+                  selectedRange={currentSliderVal}
+                  samples={samples}
+                />
               </div>
             )}
           </div>
