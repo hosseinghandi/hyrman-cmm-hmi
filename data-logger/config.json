@@ -1,3 +1,54 @@
 {
-  "addresses": []
+  "addresses": [
+    {
+      "id": "05a7ebdd-27e2-4059-ae80-c3321700f7c4",
+      "address": "gDevices.gJoints[0].axis1.rDriveThemperature",
+      "enabled": true,
+      "displayName": "temp1",
+      "database": "gDevices.gJoints[0].axis1.rDriveThemperature.sqlite",
+      "groupIds": []
+    },
+    {
+      "id": "83cb8c9c-0354-479c-b665-b22954b8dfd7",
+      "address": "gDevices.gJoints[0].axis2.rDriveThemperature",
+      "enabled": true,
+      "displayName": "temp2",
+      "database": "gDevices.gJoints[0].axis2.rDriveThemperature.sqlite",
+      "groupIds": []
+    },
+    {
+      "id": "665b4177-9d06-46cb-8e15-d61bd217c058",
+      "address": "gDevices.gJoints[1].axis1.rDriveThemperature",
+      "enabled": true,
+      "displayName": "gp2",
+      "database": "gDevices.gJoints[1].axis1.rDriveThemperature.sqlite",
+      "groupIds": []
+    },
+    {
+      "id": "b1206e18-0262-4e25-992c-b3b772caed81",
+      "address": "gDevices.gJoints[1].axis2.rDriveThemperature",
+      "enabled": true,
+      "displayName": "temp4",
+      "database": "gDevices.gJoints[1].axis2.rDriveThemperature.sqlite",
+      "groupIds": []
+    }
+  ],
+  "groups": [
+    {
+      "id": "group-1790672337101-s4urq",
+      "name": "gp1",
+      "addressIds": [
+        "05a7ebdd-27e2-4059-ae80-c3321700f7c4",
+        "b1206e18-0262-4e25-992c-b3b772caed81"
+      ]
+    },
+    {
+      "id": "group-1790672359159-c5uyd",
+      "name": "gp2",
+      "addressIds": [
+        "05a7ebdd-27e2-4059-ae80-c3321700f7c4",
+        "83cb8c9c-0354-479c-b665-b22954b8dfd7"
+      ]
+    }
+  ]
 }

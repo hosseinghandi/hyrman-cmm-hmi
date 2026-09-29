@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { HistorySample, TrackedAddress } from "../types/dataLogger";
 
@@ -29,6 +29,17 @@ interface HoveredPoint {
   address?: string;
 }
 
+interface RenderItem {
+  type: "active" | "inactive";
+  sample?: HistorySample;
+  segment?: { sample: HistorySample; x: number; y: number }[];
+  startX: number;
+  endX: number;
+  width: number;
+  startTime: string;
+  endTime: string;
+}
+
 const COLORS = [
   "#16C69A",
   "#3B82F6",
@@ -39,6 +50,8 @@ const COLORS = [
   "#EC4899",
   "#84CC16",
 ];
+
+const COMPACT_BOX_WIDTH = 55; // Slightly wider to fit start & end times neatly
 
 const HistoryChart = ({
   samples,
@@ -53,32 +66,21 @@ const HistoryChart = ({
   const isGroupPresentation = groupIds.length > 0;
 
   const [selectedSeriesId, setSelectedSeriesId] = useState<string | null>(null);
-
   const [hoveredPoint, setHoveredPoint] = useState<HoveredPoint | null>(null);
 
   const dataLimit = selectedRange;
 
-  const fixedXAxisSamples = useRef<HistorySample[]>([]);
-  const firstSampleIdRef = useRef<number | null>(null);
-
   const formatValue = (value: number) => {
-    if (!Number.isFinite(value)) {
-      return "0";
-    }
-
+    if (!Number.isFinite(value)) return "0";
     if (Math.abs(value) >= 1000) {
-      return value.toLocaleString("it-IT", {
-        maximumFractionDigits: 1,
-      });
+      return value.toLocaleString("it-IT", { maximumFractionDigits: 1 });
     }
-
     return value.toFixed(1);
   };
 
   const getLeftAxisWidth = (values: number[]) => {
     const longestLabel = values.reduce((longest, value) => {
       const label = formatValue(value);
-
       return label.length > longest.length ? label : longest;
     }, "");
 
@@ -94,9 +96,16 @@ const HistoryChart = ({
       timeZone: "Europe/Rome",
     });
 
+  const formatShortTime = (timestamp: string) =>
+    new Date(timestamp).toLocaleTimeString("it-IT", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: "Europe/Rome",
+    });
+
   const getAddressName = (id: string) => {
     const address = addresses.find((item) => item.id === id);
-
     return address?.displayName || address?.address || id;
   };
 
@@ -104,29 +113,28 @@ const HistoryChart = ({
    * GROUP SERIES
    */
   const groupSeries = useMemo<ChartSeries[]>(() => {
-    if (!isGroupPresentation) {
-      return [];
-    }
+    if (!isGroupPresentation) return [];
 
     return groupIds
       .map((id, index) => {
         const seriesSamples = samplesByAddress[id] ?? [];
-
         const orderedSamples = [...seriesSamples]
           .sort((a, b) => a.id - b.id)
           .slice(-dataLimit);
 
-        const values = orderedSamples.map((sample) => sample.value);
+        const activeValues = orderedSamples
+          .filter((s) => s.value > 0)
+          .map((s) => s.value);
 
-        const actualMin = 0;
-
-        const maxValue = values.length > 0 ? Math.max(...values) : 1;
-
+        const actualMin =
+          activeValues.length > 0 ? Math.min(...activeValues) : 0;
+        const maxValue =
+          activeValues.length > 0 ? Math.max(...activeValues) : 1;
         const actualMax = maxValue > 1 ? maxValue + maxValue / 2 : maxValue;
 
         const average =
-          values.length > 0
-            ? values.reduce((sum, value) => sum + value, 0) / values.length
+          activeValues.length > 0
+            ? activeValues.reduce((sum, v) => sum + v, 0) / activeValues.length
             : 0;
 
         return {
@@ -143,9 +151,6 @@ const HistoryChart = ({
       .filter((item) => item.samples.length > 0);
   }, [groupIds, samplesByAddress, addresses, isGroupPresentation, dataLimit]);
 
-  /*
-   * FIRST GROUP ITEM IS SELECTED BY DEFAULT
-   */
   useEffect(() => {
     if (!isGroupPresentation || groupSeries.length === 0) {
       setSelectedSeriesId(null);
@@ -154,11 +159,7 @@ const HistoryChart = ({
 
     setSelectedSeriesId((current) => {
       const stillExists = groupSeries.some((item) => item.id === current);
-
-      if (stillExists) {
-        return current;
-      }
-
+      if (stillExists) return current;
       return groupSeries[0].id;
     });
   }, [isGroupPresentation, groupSeries]);
@@ -174,288 +175,212 @@ const HistoryChart = ({
     [samples, dataLimit],
   );
 
-  /*
-   * CHECK IF THERE IS ANY DATA TO SHOW
-   */
   const hasData = isGroupPresentation
-    ? groupSeries.length > 0
-    : orderedSamples.length > 0;
+    ? groupSeries.some((s) => s.orderedSamples.some((smp) => smp.value > 0))
+    : orderedSamples.some((smp) => smp.value > 0);
 
   /*
-   * KEEP SINGLE-ADDRESS X AXIS STABLE
+   * Y-AXIS BOUNDS (CALCULATED ONLY ON ACTIVE VALUES > 0)
    */
-  useEffect(() => {
-    if (isGroupPresentation) {
-      return;
-    }
-
-    if (orderedSamples.length === 0) {
-      fixedXAxisSamples.current = [];
-      firstSampleIdRef.current = null;
-      return;
-    }
-
-    const firstSample = orderedSamples[0];
-
-    if (firstSampleIdRef.current !== firstSample.id) {
-      firstSampleIdRef.current = firstSample.id;
-
-      const numberOfLabels = Math.min(7, orderedSamples.length);
-
-      if (numberOfLabels === 1) {
-        fixedXAxisSamples.current = [orderedSamples[0]];
-        return;
-      }
-
-      const historicalLabelCount = numberOfLabels - 1;
-
-      const historicalLabels = Array.from(
-        { length: historicalLabelCount },
-        (_, index) => {
-          const sampleIndex = Math.round(
-            (index / (historicalLabelCount - 1)) * (orderedSamples.length - 1),
-          );
-
-          return orderedSamples[sampleIndex];
-        },
-      );
-
-      fixedXAxisSamples.current = historicalLabels;
-    }
-  }, [orderedSamples, isGroupPresentation]);
-
-  /*
-   * SINGLE ADDRESS Y AXIS
-   */
-  const singleValues = orderedSamples.map((sample) => sample.value);
+  const singleActiveValues = orderedSamples
+    .filter((sample) => sample.value > 0)
+    .map((sample) => sample.value);
 
   const singleActualMin =
-    singleValues.length > 0 ? Math.min(...singleValues) : 0;
-
+    singleActiveValues.length > 0 ? Math.min(...singleActiveValues) : 0;
   const singleActualMax =
-    singleValues.length > 0 ? Math.max(...singleValues) : 1;
+    singleActiveValues.length > 0 ? Math.max(...singleActiveValues) : 1;
 
   const singleValueRange = singleActualMax - singleActualMin;
-
   const singleMargin =
     singleValueRange === 0
       ? Math.max(Math.abs(singleActualMin) * 0.05, 1)
       : singleValueRange * 0.05;
 
   const singleMinValue = singleActualMin - singleMargin;
-
   const singleMaxValue = singleActualMax + singleMargin;
 
-  /*
-   * SELECTED GROUP SERIES CONTROLS THE LEFT Y AXIS
-   */
   const groupMinValue = selectedSeries?.actualMin ?? 0;
-
   const groupMaxValue = selectedSeries?.actualMax ?? 1;
 
   const groupValueRange = groupMaxValue - groupMinValue;
-
   const groupMargin =
     groupValueRange === 0
       ? Math.max(Math.abs(groupMinValue) * 0.05, 1)
       : groupValueRange * 0.05;
 
   const groupChartMin = groupMinValue - groupMargin;
-
   const groupChartMax = groupMaxValue + groupMargin;
 
   /*
-   * SINGLE ADDRESS POINTS
+   * LAYOUT GENERATOR: Compresses inactive periods into compact blocks with time range
    */
-  const singlePoints = orderedSamples.map((sample, index) => {
-    const x =
-      orderedSamples.length === 1
-        ? width / 2
-        : (index / (orderedSamples.length - 1)) * width;
+  const layoutData = useMemo(() => {
+    const rawList = isGroupPresentation
+      ? (selectedSeries?.orderedSamples ?? [])
+      : orderedSamples;
 
-    const y =
-      height -
-      ((sample.value - singleMinValue) / (singleMaxValue - singleMinValue)) *
-        height;
-
-    return `${x},${y}`;
-  });
-
-  const singleLine = singlePoints.join(" ");
-
-  const singleArea =
-    orderedSamples.length > 0
-      ? `0,${height} ${singleLine} ${width},${height}`
-      : "";
-
-  /*
-   * GROUP LINE POINTS
-   */
-  const getGroupPoints = (item: ChartSeries) => {
-    const range = item.actualMax - item.actualMin;
-
-    const margin =
-      range === 0 ? Math.max(Math.abs(item.actualMin) * 0.05, 1) : range * 0.05;
-
-    const minValue = 0;
-
-    const maxValue = item.actualMax + margin;
-
-    return item.orderedSamples
-      .map((sample, index) => {
-        const x =
-          item.orderedSamples.length === 1
-            ? width / 2
-            : (index / (item.orderedSamples.length - 1)) * width;
-
-        const y =
-          height - ((sample.value - minValue) / (maxValue - minValue)) * height;
-
-        return `${x},${y}`;
-      })
-      .join(" ");
-  };
-
-  /*
-   * GET SINGLE ADDRESS HOVER POINT
-   */
-  const getSingleHoverPoint = (
-    event: React.MouseEvent<SVGElement>,
-  ): HoveredPoint | null => {
-    if (orderedSamples.length === 0) {
-      return null;
+    if (rawList.length === 0) {
+      return { renderItems: [], activePoints: [], timeLabels: [] };
     }
+
+    const minVal = isGroupPresentation ? groupChartMin : singleMinValue;
+    const maxVal = isGroupPresentation ? groupChartMax : singleMaxValue;
+
+    interface Chunk {
+      type: "active" | "inactive";
+      samples: HistorySample[];
+    }
+    const chunks: Chunk[] = [];
+    let currentChunk: Chunk | null = null;
+
+    for (const sample of rawList) {
+      const type = sample.value > 0 ? "active" : "inactive";
+      if (!currentChunk || currentChunk.type !== type) {
+        currentChunk = { type, samples: [sample] };
+        chunks.push(currentChunk);
+      } else {
+        currentChunk.samples.push(sample);
+      }
+    }
+
+    const totalActivePoints = chunks.reduce(
+      (acc, c) => (c.type === "active" ? acc + c.samples.length : acc),
+      0,
+    );
+    const inactiveChunkCount = chunks.filter(
+      (c) => c.type === "inactive",
+    ).length;
+
+    const totalInactiveWidth = inactiveChunkCount * COMPACT_BOX_WIDTH;
+    const availableActiveWidth = Math.max(100, width - totalInactiveWidth);
+
+    let currentX = 0;
+    const renderItems: RenderItem[] = [];
+    const activePoints: HoveredPoint[] = [];
+    const rawTimeLabels: { x: number; time: string }[] = [];
+
+    chunks.forEach((chunk) => {
+      if (chunk.type === "inactive") {
+        const startX = currentX;
+        const boxWidth = COMPACT_BOX_WIDTH;
+        const endX = startX + boxWidth;
+
+        renderItems.push({
+          type: "inactive",
+          startX,
+          endX,
+          width: boxWidth,
+          startTime: chunk.samples[0].timestamp,
+          endTime: chunk.samples[chunk.samples.length - 1].timestamp,
+        });
+
+        currentX = endX;
+      } else {
+        const startX = currentX;
+        const segmentCount = chunk.samples.length;
+
+        const segmentWidth =
+          totalActivePoints <= 1
+            ? availableActiveWidth
+            : ((segmentCount - 1) / Math.max(1, totalActivePoints - 1)) *
+              availableActiveWidth;
+
+        const segmentPoints = chunk.samples.map((sample, idx) => {
+          const ptX =
+            segmentCount === 1
+              ? startX + segmentWidth / 2
+              : startX + (idx / (segmentCount - 1)) * segmentWidth;
+
+          const ptY =
+            height - ((sample.value - minVal) / (maxVal - minVal)) * height;
+
+          const pointObj = { sample, x: ptX, y: ptY };
+
+          activePoints.push({
+            sample,
+            x: ptX,
+            y: ptY,
+            color: isGroupPresentation
+              ? selectedSeries?.color || "#16C69A"
+              : "#16C69A",
+          });
+
+          return pointObj;
+        });
+
+        renderItems.push({
+          type: "active",
+          segment: segmentPoints,
+          startX,
+          endX: startX + segmentWidth,
+          width: segmentWidth,
+          startTime: chunk.samples[0].timestamp,
+          endTime: chunk.samples[chunk.samples.length - 1].timestamp,
+        });
+
+        // Time labels for active segments
+        rawTimeLabels.push({
+          x: startX,
+          time: chunk.samples[0].timestamp,
+        });
+        if (segmentCount > 1) {
+          rawTimeLabels.push({
+            x: startX + segmentWidth,
+            time: chunk.samples[segmentCount - 1].timestamp,
+          });
+        }
+
+        currentX = startX + segmentWidth;
+      }
+    });
+
+    // Clean X-axis label spacing (prevent bottom timeline collisions)
+    const timeLabels: { x: number; time: string }[] = [];
+    let lastX = -Infinity;
+
+    for (const label of rawTimeLabels) {
+      if (label.x - lastX >= 75) {
+        timeLabels.push(label);
+        lastX = label.x;
+      }
+    }
+
+    return { renderItems, activePoints, timeLabels };
+  }, [
+    isGroupPresentation,
+    selectedSeries,
+    orderedSamples,
+    singleMinValue,
+    singleMaxValue,
+    groupChartMin,
+    groupChartMax,
+  ]);
+
+  /*
+   * HOVER DETECTION
+   */
+  const handleMouseMove = (event: React.MouseEvent<SVGElement>) => {
+    if (layoutData.activePoints.length === 0) return;
 
     const svg = event.currentTarget;
     const rect = svg.getBoundingClientRect();
-
     const mouseX = ((event.clientX - rect.left) / rect.width) * width;
 
-    const lastIndex = orderedSamples.length - 1;
+    let closestPoint = layoutData.activePoints[0];
+    let minDistance = Math.abs(mouseX - closestPoint.x);
 
-    const index =
-      lastIndex === 0 ? 0 : Math.round((mouseX / width) * lastIndex);
+    for (let i = 1; i < layoutData.activePoints.length; i++) {
+      const dist = Math.abs(mouseX - layoutData.activePoints[i].x);
+      if (dist < minDistance) {
+        minDistance = dist;
+        closestPoint = layoutData.activePoints[i];
+      }
+    }
 
-    const clampedIndex = Math.max(0, Math.min(lastIndex, index));
-
-    const sample = orderedSamples[clampedIndex];
-
-    const x =
-      orderedSamples.length === 1
-        ? width / 2
-        : (clampedIndex / lastIndex) * width;
-
-    const y =
-      height -
-      ((sample.value - singleMinValue) / (singleMaxValue - singleMinValue)) *
-        height;
-
-    return {
-      sample,
-      x,
-      y,
-      color: "#16C69A",
-    };
+    setHoveredPoint(closestPoint);
   };
 
-  /*
-   * GET GROUP HOVER POINT
-   */
-  const getGroupHoverPoint = (
-    event: React.MouseEvent<SVGElement>,
-    item: ChartSeries,
-  ): HoveredPoint | null => {
-    if (item.orderedSamples.length === 0) {
-      return null;
-    }
-
-    const svg = event.currentTarget;
-    const rect = svg.getBoundingClientRect();
-
-    const mouseX = ((event.clientX - rect.left) / rect.width) * width;
-
-    const lastIndex = item.orderedSamples.length - 1;
-
-    const index =
-      lastIndex === 0 ? 0 : Math.round((mouseX / width) * lastIndex);
-
-    const clampedIndex = Math.max(0, Math.min(lastIndex, index));
-
-    const sample = item.orderedSamples[clampedIndex];
-
-    const range = item.actualMax - item.actualMin;
-
-    const margin =
-      range === 0 ? Math.max(Math.abs(item.actualMin) * 0.05, 1) : range * 0.05;
-
-    const minValue = 0;
-
-    const maxValue = item.actualMax + margin;
-
-    const x =
-      item.orderedSamples.length === 1
-        ? width / 2
-        : (clampedIndex / lastIndex) * width;
-
-    const y =
-      height - ((sample.value - minValue) / (maxValue - minValue)) * height;
-
-    return {
-      sample,
-      x,
-      y,
-      color: item.color,
-      seriesId: item.id,
-      address: item.address,
-    };
-  };
-
-  /*
-   * X AXIS
-   */
-  const xAxisSamples = (() => {
-    if (isGroupPresentation) {
-      if (!selectedSeries || selectedSeries.orderedSamples.length === 0) {
-        return [];
-      }
-
-      const selectedSamples = selectedSeries.orderedSamples;
-
-      if (selectedSamples.length === 1) {
-        return [selectedSamples[0]];
-      }
-
-      const numberOfLabels = Math.min(7, selectedSamples.length);
-
-      return Array.from({ length: numberOfLabels }, (_, index) => {
-        const sampleIndex = Math.round(
-          (index / (numberOfLabels - 1)) * (selectedSamples.length - 1),
-        );
-
-        return selectedSamples[sampleIndex];
-      });
-    }
-
-    if (orderedSamples.length === 0) {
-      return [];
-    }
-
-    if (orderedSamples.length === 1) {
-      return [orderedSamples[0]];
-    }
-
-    const historicalLabels = fixedXAxisSamples.current;
-
-    if (historicalLabels.length === 0) {
-      return [];
-    }
-
-    return [...historicalLabels, orderedSamples[orderedSamples.length - 1]];
-  })();
-
-  /*
-   * LEFT Y AXIS GRID VALUES
-   */
   const singleGridValues = [
     singleMaxValue,
     singleActualMin + (singleActualMax - singleActualMin) * 0.8,
@@ -477,49 +402,40 @@ const HistoryChart = ({
   const leftAxisValues = isGroupPresentation
     ? groupGridValues
     : singleGridValues;
-
   const leftAxisWidth = getLeftAxisWidth(leftAxisValues);
 
-  /*
-   * OPACITY
-   */
-  const getSeriesOpacity = (id: string) =>
-    !isGroupPresentation ? 1 : selectedSeriesId === id ? 1 : 0.28;
-
-  /*
-   * TOOLTIP POSITION
-   *
-   * Converts SVG coordinates into percentages
-   * inside the chart.
-   */
   const getTooltipLeft = () => {
-    if (!hoveredPoint) {
-      return "50%";
-    }
-
+    if (!hoveredPoint) return "50%";
     const percentage = (hoveredPoint.x / width) * 100;
-
-    // Keep tooltip inside the chart.
-    if (percentage < 12) {
-      return "12%";
-    }
-
-    if (percentage > 88) {
-      return "88%";
-    }
-
+    if (percentage < 12) return "12%";
+    if (percentage > 88) return "88%";
     return `${percentage}%`;
   };
 
-  /*
-   * RENDER EMPTY STATE IF NO SAMPLES ARE AVAILABLE
-   */
   if (!hasData) {
     return (
-      <div className="flex h-[280px] w-full flex-col items-center justify-center rounded-lg border border-[#D7DDE2] bg-white p-4">
-        <span className="text-sm text-gray-400">
-          Still there is No data available to track
-        </span>
+      <div className="flex h-[280px] w-full flex-col items-center justify-center rounded-lg border border-[#D7DDE2] bg-white p-6 text-center">
+        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#FEF3C7] text-[#D97706]">
+          <svg
+            className="h-6 w-6"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"
+            />
+          </svg>
+        </div>
+        <h3 className="text-sm font-semibold text-[#17202B]">
+          Machine Inactive
+        </h3>
+        <p className="mt-1 max-w-sm text-xs text-[#718091]">
+          No active operations recorded during this time frame.
+        </p>
       </div>
     );
   }
@@ -527,162 +443,128 @@ const HistoryChart = ({
   return (
     <div className="rounded-lg border border-[#D7DDE2] bg-white p-4">
       <div className="relative w-full">
-        <div
-          className="relative"
-          style={{
-            height: "250px",
-          }}
-        >
-          {/* LEFT Y AXIS + GRID */}
-          <div className="absolute inset-0 flex flex-col justify-between py-2">
+        <div className="relative" style={{ height: "260px" }}>
+          {/* Y-AXIS & GRID LINES */}
+          <div className="absolute inset-0 flex flex-col justify-between pb-7 pt-2">
             {(isGroupPresentation ? groupGridValues : singleGridValues).map(
               (value, index) => (
                 <div key={index} className="flex items-center gap-3">
                   <span
                     className="shrink-0 text-right text-xs text-[#718091]"
-                    style={{
-                      width: `${leftAxisWidth}px`,
-                    }}
+                    style={{ width: `${leftAxisWidth}px` }}
                   >
                     {formatValue(value)}
                   </span>
-
                   <div className="h-px flex-1 bg-[#EEF1F3]" />
                 </div>
               ),
             )}
           </div>
-          {/* CHART AREA */}
+
+          {/* MAIN CHART SVG AREA */}
           <div
             className="absolute bottom-7 top-1 right-0"
-            style={{
-              left: `${leftAxisWidth + 12}px`,
-            }}
+            style={{ left: `${leftAxisWidth + 12}px` }}
           >
             <svg
               viewBox={`0 0 ${width} ${height}`}
               preserveAspectRatio="none"
-              className="h-full w-full overflow-visible"
+              className="h-full w-full overflow-visible cursor-pointer"
               onMouseLeave={() => setHoveredPoint(null)}
-              onMouseMove={(event) => {
-                /*
-                 * SINGLE SERIES
-                 */
-                if (!isGroupPresentation) {
-                  const point = getSingleHoverPoint(event);
-
-                  setHoveredPoint(point);
-                }
-              }}
+              onMouseMove={handleMouseMove}
             >
               <defs>
                 <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#20C89C" stopOpacity="0.22" />
-
                   <stop offset="100%" stopColor="#20C89C" stopOpacity="0" />
                 </linearGradient>
               </defs>
 
-              {/* ========================================= */}
-              {/* SINGLE ADDRESS */}
-              {/* ========================================= */}
-              {!isGroupPresentation && (
-                <>
-                  {/* Area */}
-                  {orderedSamples.length > 0 && (
-                    <polygon
-                      points={singleArea}
-                      fill="url(#chartGradient)"
-                      pointerEvents="none"
-                    />
-                  )}
-
-                  {/* Line */}
-                  {orderedSamples.length > 0 && (
-                    <polyline
-                      points={singleLine}
-                      fill="none"
-                      stroke="#16C69A"
-                      strokeWidth="2.5"
-                      vectorEffect="non-scaling-stroke"
-                      pointerEvents="none"
-                    />
-                  )}
-
-                  {/* Large invisible hover area */}
-                  {orderedSamples.length > 0 && (
-                    <rect
-                      x="0"
-                      y="0"
-                      width={width}
-                      height={height}
-                      fill="transparent"
-                      className="cursor-pointer"
-                      onMouseMove={(event) => {
-                        const point = getSingleHoverPoint(event);
-
-                        setHoveredPoint(point);
-                      }}
-                    />
-                  )}
-                </>
-              )}
-
-              {/* ========================================= */}
-              {/* GROUP PRESENTATION */}
-              {/* ========================================= */}
-              {isGroupPresentation &&
-                groupSeries.map((item) => {
-                  const isSelected = selectedSeriesId === item.id;
+              {/* RENDER INACTIVE BOXES & ACTIVE LINES */}
+              {layoutData.renderItems.map((item, idx) => {
+                if (item.type === "inactive") {
+                  const startTimeStr = formatShortTime(item.startTime);
+                  const endTimeStr = formatShortTime(item.endTime);
+                  const timeRangeStr = `${startTimeStr} - ${endTimeStr}`;
 
                   return (
-                    <g key={item.id}>
-                      {/* Invisible larger hit area */}
-                      <polyline
-                        points={getGroupPoints(item)}
-                        fill="none"
-                        stroke="transparent"
-                        strokeWidth="20"
-                        vectorEffect="non-scaling-stroke"
-                        className="cursor-pointer"
-                        onMouseMove={(event) => {
-                          const point = getGroupHoverPoint(event, item);
+                    <g key={`inactive-box-${idx}`}>
+                      <text
+                        x={-(height / 2)}
+                        y={item.startX + item.width / 2 - 5}
+                        transform="rotate(-90)"
+                        textAnchor="middle"
+                        fill="#000000"
+                        fontSize="12"
+                        fontWeight="400"
+                        pointerEvents="none"
+                      >
+                        MACHINE INACTIVE
+                      </text>
+                      <text
+                        x={-(height / 2)}
+                        y={item.startX + item.width / 2 + 8}
+                        transform="rotate(-90)"
+                        textAnchor="middle"
+                        fill="#000000"
+                        fontSize="10"
+                        fontWeight="500"
+                        pointerEvents="none"
+                      >
+                        {timeRangeStr}
+                      </text>
 
-                          setHoveredPoint(point);
-                        }}
-                        onMouseEnter={(event) => {
-                          const point = getGroupHoverPoint(event, item);
-
-                          setHoveredPoint(point);
-                        }}
-                        onMouseLeave={() => {
-                          /*
-                           * Don't immediately clear here.
-                           * The mouse can move from the hit area
-                           * to another series.
-                           */
-                        }}
-                        onClick={() => setSelectedSeriesId(item.id)}
-                      />
-
-                      {/* Visible line */}
-                      <polyline
-                        points={getGroupPoints(item)}
-                        fill="none"
-                        stroke={item.color}
-                        strokeWidth={isSelected ? 3.5 : 2}
-                        strokeOpacity={getSeriesOpacity(item.id)}
-                        vectorEffect="non-scaling-stroke"
-                        className="cursor-pointer"
+                      <rect
+                        x={item.startX}
+                        y={0}
+                        width={"2px"}
+                        height={height}
+                        fill="#661313"
+                        stroke="#661313"
+                        strokeWidth="1"
+                        rx="3"
                         pointerEvents="none"
                       />
                     </g>
                   );
-                })}
+                }
 
-              {/* ========================================= */}
-              {/* VERTICAL HOVER GUIDE */}
-              {/* ========================================= */}
+                if (item.type === "active" && item.segment) {
+                  const linePoints = item.segment
+                    .map((pt) => `${pt.x},${pt.y}`)
+                    .join(" ");
+                  const firstPt = item.segment[0];
+                  const lastPt = item.segment[item.segment.length - 1];
+                  const areaPoints = `${firstPt.x},${height} ${linePoints} ${lastPt.x},${height}`;
+                  const color = isGroupPresentation
+                    ? selectedSeries?.color || "#16C69A"
+                    : "#16C69A";
+
+                  return (
+                    <g key={`active-seg-${idx}`}>
+                      {!isGroupPresentation && (
+                        <polygon
+                          points={areaPoints}
+                          fill="url(#chartGradient)"
+                          pointerEvents="none"
+                        />
+                      )}
+                      <polyline
+                        points={linePoints}
+                        fill="none"
+                        stroke={color}
+                        strokeWidth="2.5"
+                        vectorEffect="non-scaling-stroke"
+                        pointerEvents="none"
+                      />
+                    </g>
+                  );
+                }
+
+                return null;
+              })}
+
+              {/* HOVER VERTICAL GUIDE */}
               {hoveredPoint && (
                 <line
                   x1={hoveredPoint.x}
@@ -698,24 +580,10 @@ const HistoryChart = ({
               )}
             </svg>
 
-            {/* ========================================= */}
-            {/* PERFECT CIRCLE HOVER POINT */}
-            {/* ========================================= */}
+            {/* HOVER POINT DOT */}
             {hoveredPoint && (
               <div
-                className="
-        pointer-events-none
-        absolute
-        z-20
-        h-[10px]
-        w-[10px]
-        -translate-x-1/2
-        -translate-y-1/2
-        rounded-full
-        border-[2px]
-        bg-black
-        opacity-80
-      "
+                className="pointer-events-none absolute z-20 h-[10px] w-[10px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[2px] border-black bg-black"
                 style={{
                   left: `${(hoveredPoint.x / width) * 100}%`,
                   top: `${(hoveredPoint.y / height) * 100}%`,
@@ -723,87 +591,54 @@ const HistoryChart = ({
               />
             )}
 
-            {/* ========================================= */}
             {/* TOOLTIP */}
-            {/* ========================================= */}
             {hoveredPoint && (
               <div
-                className="
-                  pointer-events-none
-                  absolute
-                  top-30
-                  z-30
-                  min-w-fit
-                  -translate-x-1/2
-                  rounded-lg
-                  border
-                  border-[#D7DDE2]
-                  bg-white
-                  px-3
-                  py-2
-                  shadow-lg
-                "
-                style={{
-                  left: getTooltipLeft(),
-                }}
+                className="pointer-events-none absolute top-30 z-30 min-w-fit -translate-x-1/2 rounded-lg border border-[#D7DDE2] bg-white px-3 py-2 shadow-lg"
+                style={{ left: getTooltipLeft() }}
               >
-                {/* Address in group mode */}
                 {isGroupPresentation && hoveredPoint.address && (
-                  <div
-                    className="
-              mb-1
-              truncate
-              text-xs
-              font-semibold
-              text-[#17202B]
-            "
-                  >
+                  <div className="mb-1 truncate text-xs font-semibold text-[#17202B]">
                     {hoveredPoint.address}
                   </div>
                 )}
-
-                {/* Value */}
                 <div className="flex items-center gap-2">
-                  <span
-                    className="
-            text-sm
-            font-semibold
-            text-[#17202B]
-          "
-                  >
+                  <span className="text-sm font-semibold text-[#17202B]">
                     {formatValue(hoveredPoint.sample.value)}
                   </span>
                 </div>
-
-                {/* Timestamp */}
-                <div
-                  className="
-                    mt-1
-                    text-[10px]
-                    text-[#718091]
-                  "
-                >
+                <div className="mt-1 text-[10px] text-[#718091]">
                   {formatTime(hoveredPoint.sample.timestamp)}
                 </div>
               </div>
             )}
           </div>
 
-          {/* X AXIS */}
+          {/* CLEAN X-AXIS TIME LABELS FOR ACTIVE PERIODS */}
           <div
-            className="absolute bottom-0 right-0 flex justify-between"
-            style={{
-              left: `${leftAxisWidth + 12}px`,
-            }}
+            className="absolute bottom-0 right-0 h-5 overflow-hidden"
+            style={{ left: `${leftAxisWidth + 12}px` }}
           >
-            {xAxisSamples.map((sample, index) => (
-              <span
-                key={`${sample.id}-${index}`}
-                className="text-[10px] text-[#718091]"
-              >
-                {formatTime(sample.timestamp)}
-              </span>
-            ))}
+            {layoutData.timeLabels.map((lbl, idx) => {
+              const leftPercent = (lbl.x / width) * 100;
+              return (
+                <span
+                  key={`label-${idx}`}
+                  className="absolute text-[10px] text-[#718091] whitespace-nowrap"
+                  style={{
+                    left: `${leftPercent}%`,
+                    transform:
+                      leftPercent < 5
+                        ? "translateX(0%)"
+                        : leftPercent > 95
+                          ? "translateX(-100%)"
+                          : "translateX(-50%)",
+                  }}
+                >
+                  {formatTime(lbl.time)}
+                </span>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -813,24 +648,17 @@ const HistoryChart = ({
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {groupSeries.map((item) => {
             const isSelected = selectedSeriesId === item.id;
-
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setSelectedSeriesId(item.id)}
-                className={`
-                  min-w-0 rounded-md border px-2.5 py-1.5
-                  text-left transition-all
-                  ${
-                    isSelected
-                      ? "bg-white shadow-sm"
-                      : "bg-[#FAFBFB] opacity-50 hover:opacity-80"
-                  }
-                `}
-                style={{
-                  borderColor: isSelected ? item.color : "#D7DDE2",
-                }}
+                className={`min-w-0 rounded-md border px-2.5 py-1.5 text-left transition-all ${
+                  isSelected
+                    ? "bg-white shadow-sm"
+                    : "bg-[#FAFBFB] opacity-50 hover:opacity-80"
+                }`}
+                style={{ borderColor: isSelected ? item.color : "#D7DDE2" }}
               >
                 <div className="flex min-w-0 items-center gap-1.5">
                   <span
@@ -840,27 +668,16 @@ const HistoryChart = ({
                       opacity: isSelected ? 1 : 0.65,
                     }}
                   />
-
                   <span
-                    className={`
-                      truncate text-[14px]
-                      ${
-                        isSelected
-                          ? "font-semibold text-[#17202B]"
-                          : "font-medium text-[#526577]"
-                      }
-                    `}
+                    className={`truncate text-[14px] ${isSelected ? "font-semibold text-[#17202B]" : "font-medium text-[#526577]"}`}
                     title={item.address}
                   >
                     {item.address}
                   </span>
                 </div>
-
                 <div className="mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5 pl-7 text-[11px] leading-3 text-[#718091]">
                   <span>Min: {formatValue(item.actualMin)}</span>
-
                   <span>Max: {formatValue(item.actualMax)}</span>
-
                   <span>Avg: {formatValue(item.average)}</span>
                 </div>
               </button>

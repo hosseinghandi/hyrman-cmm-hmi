@@ -5,26 +5,23 @@ import { useDataLogger } from "../hooks/useDataLogger";
 import DataLoggerErrorDialog from "./DataLoggerErrorDialog";
 import HistoryChart from "./HistoryChart";
 import RecentSamples from "./RecentSamples";
-import TrackedAddresses, { type AddressGroup } from "./TrackedAddresses";
+import TrackedAddresses from "./TrackedAddresses";
 
 interface DataLoggerProps {
   serverSideRender: boolean;
 }
 
 const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
-  // Multi-group and View Selection State
-  const [groups, setGroups] = useState<AddressGroup[]>([]);
+  // Multi-group Selection and View State
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [dataLimit, setDataLimit] = useState<50 | 100>(50);
 
-  // Retrieve active group address IDs for Hook queries
-  const activeGroup = groups.find((g) => g.id === selectedGroupId);
-  const activeGroupAddressIds = activeGroup ? activeGroup.addressIds : [];
-
   const {
     addresses,
+    groups,
     selectedId,
     selectedAddress,
+    activeGroup,
     samples,
     samplesByAddress,
     stats,
@@ -33,28 +30,46 @@ const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
     selectAddress,
     addTracking,
     removeTracking,
+    createGroup,
+    updateGroup,
+    deleteGroup,
     clearError,
-  } = useDataLogger(activeGroupAddressIds, serverSideRender);
+  } = useDataLogger(selectedGroupId, serverSideRender);
 
-  // Group Management Actions
+  // Group Management Actions (persisted to backend)
   const handleSelectGroup = (groupId: string) => {
     setSelectedGroupId(groupId);
   };
 
-  const handleCreateGroup = (name: string, addressIds: string[]) => {
-    const newGroup: AddressGroup = {
-      id: `group-${Date.now()}`,
-      name,
-      addressIds,
-    };
-    setGroups((prev) => [...prev, newGroup]);
-    setSelectedGroupId(newGroup.id);
+  const handleCreateGroup = async (name: string, addressIds: string[]) => {
+    try {
+      const newGroup = await createGroup(name, addressIds);
+      setSelectedGroupId(newGroup.id);
+    } catch (err) {
+      console.error("Failed to create group:", err);
+    }
   };
 
-  const handleDeleteGroup = (groupId: string) => {
-    setGroups((prev) => prev.filter((g) => g.id !== groupId));
-    if (selectedGroupId === groupId) {
-      setSelectedGroupId(null);
+  const handleUpdateGroup = async (
+    groupId: string,
+    name: string,
+    addressIds: string[],
+  ) => {
+    try {
+      await updateGroup(groupId, name, addressIds);
+    } catch (err) {
+      console.error("Failed to update group:", err);
+    }
+  };
+
+  const handleDeleteGroup = async (groupId: string) => {
+    try {
+      await deleteGroup(groupId);
+      if (selectedGroupId === groupId) {
+        setSelectedGroupId(null);
+      }
+    } catch (err) {
+      console.error("Failed to delete group:", err);
     }
   };
 
@@ -81,6 +96,7 @@ const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
         selectedGroupId={selectedGroupId}
         onSelectGroup={handleSelectGroup}
         onCreateGroup={handleCreateGroup}
+        onUpdateGroup={handleUpdateGroup}
         onDeleteGroup={handleDeleteGroup}
       />
 
@@ -175,7 +191,7 @@ const DataLogger = ({ serverSideRender }: DataLoggerProps) => {
             {/* RECENT SAMPLES (Hidden when viewing a group) */}
             {!isGroupActive && (
               <div className="min-h-0 flex-1 overflow-hidden">
-                <RecentSamples samples={samples} />
+                <RecentSamples selectedRange={dataLimit} samples={samples} />
               </div>
             )}
           </div>

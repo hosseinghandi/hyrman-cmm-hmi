@@ -171,13 +171,13 @@ const TrackedAddresses = ({
     }
   };
 
-  const toggleInitialGroup = (groupId: string) => {
-    setSelectedInitialGroupIds((prev) =>
-      prev.includes(groupId)
-        ? prev.filter((id) => id !== groupId)
-        : [...prev, groupId],
-    );
-  };
+  // const toggleInitialGroup = (groupId: string) => {
+  //   setSelectedInitialGroupIds((prev) =>
+  //     prev.includes(groupId)
+  //       ? prev.filter((id) => id !== groupId)
+  //       : [...prev, groupId],
+  //   );
+  // };
 
   return (
     <aside className="flex h-full min-h-0 w-[435px] shrink-0 flex-col overflow-hidden rounded-lg border border-[#D7DDE2] bg-[#F9FAFA]">
@@ -262,34 +262,6 @@ const TrackedAddresses = ({
                   className="h-10 w-full rounded-lg border border-[#D7DDE2] bg-white pl-10 pr-3 text-sm text-[#17202B] outline-none placeholder:text-[#8A99A8] focus:border-[#AEB9C3] disabled:bg-[#F5F7F8]"
                 />
               </div>
-
-              {/* Group selection pills on creation */}
-              {groups.length > 0 && (
-                <div className="pt-1">
-                  <p className="mb-1 text-[11px] font-medium text-[#748292]">
-                    Assign to Groups (Optional):
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {groups.map((group) => {
-                      const active = selectedInitialGroupIds.includes(group.id);
-                      return (
-                        <button
-                          key={group.id}
-                          type="button"
-                          onClick={() => toggleInitialGroup(group.id)}
-                          className={`rounded-full px-2.5 py-0.5 text-xs transition-colors ${
-                            active
-                              ? "bg-[#14C89B] text-white"
-                              : "border border-[#D7DDE2] bg-white text-[#526577] hover:bg-[#F0F2F4]"
-                          }`}
-                        >
-                          {group.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
 
               <button
                 type="button"

@@ -6,7 +6,7 @@ import { createServer } from "http";
 import path from "path";
 import { fileURLToPath } from "url";
 import { getConfig } from "./dataLogger/config.js";
-import { startTracking, removeTracking, getTrackingStatus, getHistory, } from "./dataLogger/dataLoggerService.js";
+import { startTracking, removeTracking, getTrackingStatus, getHistory, createGroup, updateGroup, deleteGroup, updateAddressGroups, } from "./dataLogger/dataLoggerService.js";
 import { initializeDataLogger, addDataLoggerAddress, removeDataLoggerAddress, startDataLogger, validateDataLoggerAddress, } from "./dataLogger/dataLoggerPolling.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -83,6 +83,123 @@ app.post("/api/data-logger/start-tracking", async (req, res) => {
         return res.status(400).json({
             success: false,
             error: error instanceof Error ? error.message : "Failed to start tracking",
+        });
+    }
+});
+// Group Endpoints
+app.get("/api/data-logger/groups", (_req, res) => {
+    try {
+        const config = getConfig();
+        return res.json({ success: true, data: config.groups || [] });
+    }
+    catch (error) {
+        console.error("Get groups error:", error);
+        return res.status(500).json({
+            success: false,
+            error: error instanceof Error ? error.message : "Failed to read groups",
+        });
+    }
+});
+app.get("/api/data-logger/groups/:id", (req, res) => {
+    try {
+        const { id } = req.params;
+        const config = getConfig();
+        const group = (config.groups || []).find((g) => g.id === id);
+        if (!group) {
+            return res.status(404).json({ success: false, error: "Group not found" });
+        }
+        return res.json({ success: true, data: group });
+    }
+    catch (error) {
+        console.error("Get group error:", error);
+        return res.status(500).json({
+            success: false,
+            error: error instanceof Error ? error.message : "Failed to read group",
+        });
+    }
+});
+app.post("/api/data-logger/groups", (req, res) => {
+    try {
+        const { name, addressIds } = req.body;
+        if (!name || typeof name !== "string") {
+            return res
+                .status(400)
+                .json({ success: false, error: "Group name is required" });
+        }
+        const newGroup = createGroup(name.trim(), Array.isArray(addressIds) ? addressIds : []);
+        return res.json({ success: true, data: newGroup });
+    }
+    catch (error) {
+        console.error("Create group error:", error);
+        return res.status(500).json({
+            success: false,
+            error: error instanceof Error ? error.message : "Failed to create group",
+        });
+    }
+});
+app.put("/api/data-logger/groups/:id", (req, res) => {
+    try {
+        const { id } = req.params;
+        const { name, addressIds } = req.body;
+        if (!name || typeof name !== "string") {
+            return res
+                .status(400)
+                .json({ success: false, error: "Group name is required" });
+        }
+        const updated = updateGroup(id, name.trim(), Array.isArray(addressIds) ? addressIds : []);
+        if (!updated) {
+            return res.status(404).json({ success: false, error: "Group not found" });
+        }
+        return res.json({ success: true, data: updated });
+    }
+    catch (error) {
+        console.error("Update group error:", error);
+        return res.status(500).json({
+            success: false,
+            error: error instanceof Error ? error.message : "Failed to update group",
+        });
+    }
+});
+app.delete("/api/data-logger/groups/:id", (req, res) => {
+    try {
+        const { id } = req.params;
+        const deleted = deleteGroup(id);
+        if (!deleted) {
+            return res.status(404).json({ success: false, error: "Group not found" });
+        }
+        return res.json({ success: true, data: deleted });
+    }
+    catch (error) {
+        console.error("Delete group error:", error);
+        return res.status(500).json({
+            success: false,
+            error: error instanceof Error ? error.message : "Failed to delete group",
+        });
+    }
+});
+app.post("/api/data-logger/update-groups", (req, res) => {
+    try {
+        const { id, groupIds } = req.body;
+        if (!id || !Array.isArray(groupIds)) {
+            return res
+                .status(400)
+                .json({ success: false, error: "id and groupIds array are required" });
+        }
+        const updated = updateAddressGroups(id, groupIds);
+        if (!updated) {
+            return res
+                .status(404)
+                .json({ success: false, error: "Address not found" });
+        }
+        return res.json({ success: true, data: updated });
+    }
+    catch (error) {
+        console.error("Update address groups error:", error);
+        return res.status(500).json({
+            success: false,
+            error: error instanceof Error
+                ? error.message
+                : "Failed to update address groups",
         });
     }
 });
@@ -343,6 +460,13 @@ app.get("/api/read-plc", async (_req, res) => {
             error: error instanceof Error ? error.message : "Unknown ADS error",
         });
     }
+});
+// Guard: Catch-all for undefined /api/* routes so they NEVER fall through to HTML
+app.all("/api/{*splat}", (req, res) => {
+    res.status(404).json({
+        success: false,
+        error: `API route not found: ${req.method} ${req.originalUrl}`,
+    });
 });
 // Catch-all route
 app.get("/{*splat}", (_req, res) => {

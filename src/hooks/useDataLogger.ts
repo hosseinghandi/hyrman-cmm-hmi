@@ -3,34 +3,30 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { dataLoggerService } from "../services/dataLoggerService";
 
 import type {
+  AddressGroup,
   HistorySample,
   TrackedAddress,
   TrackingStats,
 } from "../types/dataLogger";
 
-/*
- * The Data Logger backend runs on the same machine/PLC
- * as the HMI frontend.
- *
- * Example:
- * HMI:     http://192.168.0.20
- * Backend: http://192.168.0.20:3001
- */
 const getBackendUrl = () => {
-  return `${window.location.protocol}//${window.location.hostname}:3001`;
+  return "";
 };
 
-const getWebSocketUrl = (backendUrl: string) => {
-  const url = new URL(backendUrl);
-  const protocol = url.protocol === "https:" ? "wss:" : "ws:";
-  return `${protocol}//${url.host}`;
+const getWebSocketUrl = () => {
+  if (typeof window === "undefined") return "ws://localhost:3000";
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${window.location.host}`;
 };
+
+const EMPTY_ARRAY: string[] = [];
 
 export const useDataLogger = (
-  groupAddressIds: string[] = [],
+  selectedGroupIdOrAddressIds: string | string[] | null = null,
   serverSideRendering = false,
 ) => {
   const [addresses, setAddresses] = useState<TrackedAddress[]>([]);
+  const [groups, setGroups] = useState<AddressGroup[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const [samples, setSamples] = useState<HistorySample[]>([]);
@@ -43,32 +39,60 @@ export const useDataLogger = (
   const [error, setError] = useState<string | null>(null);
 
   const selectedIdRef = useRef<string | null>(null);
-  const groupAddressIdsRef = useRef<string[]>(groupAddressIds);
 
   useEffect(() => {
     selectedIdRef.current = selectedId;
   }, [selectedId]);
 
-  useEffect(() => {
-    groupAddressIdsRef.current = groupAddressIds;
-  }, [groupAddressIds]);
-
   const backendUrl = useMemo(() => getBackendUrl(), []);
-  const backendWsUrl = useMemo(() => getWebSocketUrl(backendUrl), [backendUrl]);
+  const backendWsUrl = useMemo(() => getWebSocketUrl(), []);
 
   /*
-   * Load tracked addresses.
+   * Resolve active group and effective address IDs for group inspection.
    */
-  const loadAddresses = async () => {
+  const activeGroup = useMemo(() => {
+    if (typeof selectedGroupIdOrAddressIds === "string") {
+      return groups.find((g) => g.id === selectedGroupIdOrAddressIds) ?? null;
+    }
+    return null;
+  }, [selectedGroupIdOrAddressIds, groups]);
+
+  const effectiveGroupAddressIds = useMemo(() => {
+    if (Array.isArray(selectedGroupIdOrAddressIds)) {
+      return selectedGroupIdOrAddressIds;
+    }
+    if (activeGroup) {
+      return activeGroup.addressIds;
+    }
+    return EMPTY_ARRAY;
+  }, [selectedGroupIdOrAddressIds, activeGroup]);
+
+  const groupAddressIdsRef = useRef<string[]>(effectiveGroupAddressIds);
+  useEffect(() => {
+    groupAddressIdsRef.current = effectiveGroupAddressIds;
+  }, [effectiveGroupAddressIds]);
+
+  /*
+   * Stable primitive string key for group address IDs to prevent unnecessary effect triggers.
+   */
+  const groupIdsKey = useMemo(
+    () => [...effectiveGroupAddressIds].sort().join(","),
+    [effectiveGroupAddressIds],
+  );
+
+  /*
+   * Load tracked addresses and groups from backend.
+   */
+  const loadStatus = async () => {
     try {
       setError(null);
+      const result = await dataLoggerService.getStatus(backendUrl);
 
-      const result = await dataLoggerService.getTrackedAddresses(backendUrl);
-
-      setAddresses(result);
+      setAddresses(result.addresses);
+      setGroups(result.groups);
 
       setSelectedId((currentSelectedId) => {
-        const stillExists = result.some(
+        const stillExists = result.addresses.some(
           (address) => address.id === currentSelectedId,
         );
 
@@ -76,26 +100,24 @@ export const useDataLogger = (
           return currentSelectedId;
         }
 
-        // Avoid auto-selecting standard single item when viewing group mode
         if (groupAddressIdsRef.current.length > 0) {
           return null;
         }
 
-        return result[0]?.id ?? null;
+        return result.addresses[0]?.id ?? null;
       });
-    } catch (error) {
-      console.error("Failed to load data logger status:", error);
-
+    } catch (err) {
+      console.error("Failed to load data logger status:", err);
       setError(
-        error instanceof Error
-          ? error.message
+        err instanceof Error
+          ? err.message
           : "Failed to load data logger status",
       );
     }
   };
 
   /*
-   * Initialize tracked addresses when backend URL changes.
+   * Initialize tracked addresses and groups on mount or backendUrl change.
    */
   useEffect(() => {
     let cancelled = false;
@@ -105,33 +127,34 @@ export const useDataLogger = (
         setLoading(true);
         setError(null);
 
-        const result = await dataLoggerService.getTrackedAddresses(backendUrl);
+        const result = await dataLoggerService.getStatus(backendUrl);
 
         if (cancelled) return;
 
-        setAddresses(result);
+        setAddresses(result.addresses);
+        setGroups(result.groups);
 
         setSelectedId((currentSelectedId) => {
-          const stillExists = result.some(
+          const stillExists = result.addresses.some(
             (address) => address.id === currentSelectedId,
           );
 
           if (stillExists) return currentSelectedId;
           if (groupAddressIdsRef.current.length > 0) return null;
 
-          return result[0]?.id ?? null;
+          return result.addresses[0]?.id ?? null;
         });
-      } catch (error) {
+      } catch (err) {
         if (cancelled) return;
 
-        console.error("Failed to load data logger status:", error);
-
+        console.error("Failed to load data logger status:", err);
         setAddresses([]);
+        setGroups([]);
         setSelectedId(null);
 
         setError(
-          error instanceof Error
-            ? error.message
+          err instanceof Error
+            ? err.message
             : "Failed to load data logger status",
         );
       } finally {
@@ -161,7 +184,7 @@ export const useDataLogger = (
    */
   useEffect(() => {
     if (!selectedId) {
-      setSamples([]);
+      setSamples((prev) => (prev.length === 0 ? prev : []));
       return;
     }
 
@@ -179,16 +202,12 @@ export const useDataLogger = (
         if (cancelled) return;
 
         setSamples(result);
-      } catch (error) {
+      } catch (err) {
         if (cancelled) return;
 
-        console.error("Failed to load samples:", error);
-
+        console.error("Failed to load samples:", err);
         setSamples([]);
-
-        setError(
-          error instanceof Error ? error.message : "Failed to load samples",
-        );
+        setError(err instanceof Error ? err.message : "Failed to load samples");
       } finally {
         if (!cancelled) {
           setSamplesLoading(false);
@@ -207,8 +226,10 @@ export const useDataLogger = (
    * Load samples for group presentation.
    */
   useEffect(() => {
-    if (groupAddressIds.length === 0) {
-      setSamplesByAddress({});
+    if (effectiveGroupAddressIds.length === 0) {
+      setSamplesByAddress((prev) =>
+        Object.keys(prev).length === 0 ? prev : {},
+      );
       return;
     }
 
@@ -219,7 +240,7 @@ export const useDataLogger = (
         setSamplesLoading(true);
 
         const entries = await Promise.all(
-          groupAddressIds.map(async (id) => {
+          effectiveGroupAddressIds.map(async (id) => {
             const result = await dataLoggerService.getSamples(id, backendUrl);
             return [id, result] as const;
           }),
@@ -228,17 +249,13 @@ export const useDataLogger = (
         if (cancelled) return;
 
         setSamplesByAddress(Object.fromEntries(entries));
-      } catch (error) {
+      } catch (err) {
         if (cancelled) return;
 
-        console.error("Failed to load group samples:", error);
-
+        console.error("Failed to load group samples:", err);
         setSamplesByAddress({});
-
         setError(
-          error instanceof Error
-            ? error.message
-            : "Failed to load group samples",
+          err instanceof Error ? err.message : "Failed to load group samples",
         );
       } finally {
         if (!cancelled) {
@@ -252,7 +269,9 @@ export const useDataLogger = (
     return () => {
       cancelled = true;
     };
-  }, [groupAddressIds, backendUrl]);
+    // groupIdsKey is the stable serialized representation of effectiveGroupAddressIds
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupIdsKey, backendUrl]);
 
   /*
    * Data Logger WebSocket listener.
@@ -300,17 +319,14 @@ export const useDataLogger = (
             }));
           }
         }
-      } catch (error) {
-        console.error(
-          "Failed to process Data Logger WebSocket message:",
-          error,
-        );
+      } catch (err) {
+        console.error("Failed to process Data Logger WebSocket message:", err);
       }
     };
 
-    ws.onerror = (error) => {
+    ws.onerror = (err) => {
       if (cancelled) return;
-      console.error("Data Logger WebSocket error:", error);
+      console.error("Data Logger WebSocket error:", err);
     };
 
     ws.onclose = () => {
@@ -344,27 +360,88 @@ export const useDataLogger = (
 
       setAddresses((current) => {
         const existing = current.find((item) => item.id === trackedAddress.id);
-
         if (existing) {
           return current.map((item) =>
             item.id === trackedAddress.id ? trackedAddress : item,
           );
         }
-
         return [...current, trackedAddress];
       });
 
+      // Reload groups to reflect new address in groups if groupIds were supplied
+      if (groupIds.length > 0) {
+        const status = await dataLoggerService.getStatus(backendUrl);
+        setGroups(status.groups);
+      }
+
       setSelectedId(trackedAddress.id);
       setSamples([]);
-    } catch (error) {
-      console.error("Failed to start tracking:", error);
-
+    } catch (err) {
+      console.error("Failed to start tracking:", err);
       const message =
-        error instanceof Error ? error.message : "Failed to start tracking";
-
+        err instanceof Error ? err.message : "Failed to start tracking";
       setError(message);
+      throw err;
+    }
+  };
 
-      throw error;
+  /*
+   * Group CRUD operations persisted to backend.
+   */
+  const createGroup = async (name: string, addressIds: string[]) => {
+    try {
+      setError(null);
+      const newGroup = await dataLoggerService.createGroup(
+        name,
+        addressIds,
+        backendUrl,
+      );
+      setGroups((prev) => [...prev, newGroup]);
+      return newGroup;
+    } catch (err) {
+      console.error("Failed to create group:", err);
+      const message =
+        err instanceof Error ? err.message : "Failed to create group";
+      setError(message);
+      throw err;
+    }
+  };
+
+  const updateGroup = async (
+    id: string,
+    name: string,
+    addressIds: string[],
+  ) => {
+    try {
+      setError(null);
+      const updated = await dataLoggerService.updateGroup(
+        id,
+        name,
+        addressIds,
+        backendUrl,
+      );
+      setGroups((prev) => prev.map((g) => (g.id === id ? updated : g)));
+      return updated;
+    } catch (err) {
+      console.error("Failed to update group:", err);
+      const message =
+        err instanceof Error ? err.message : "Failed to update group";
+      setError(message);
+      throw err;
+    }
+  };
+
+  const deleteGroup = async (id: string) => {
+    try {
+      setError(null);
+      await dataLoggerService.deleteGroup(id, backendUrl);
+      setGroups((prev) => prev.filter((g) => g.id !== id));
+    } catch (err) {
+      console.error("Failed to delete group:", err);
+      const message =
+        err instanceof Error ? err.message : "Failed to delete group";
+      setError(message);
+      throw err;
     }
   };
 
@@ -384,17 +461,16 @@ export const useDataLogger = (
       setAddresses((current) =>
         current.map((item) => (item.id === id ? updatedAddress : item)),
       );
-    } catch (error) {
-      console.error("Failed to update address groups:", error);
 
+      // Refresh groups list as membership changed
+      const status = await dataLoggerService.getStatus(backendUrl);
+      setGroups(status.groups);
+    } catch (err) {
+      console.error("Failed to update address groups:", err);
       const message =
-        error instanceof Error
-          ? error.message
-          : "Failed to update address groups";
-
+        err instanceof Error ? err.message : "Failed to update address groups";
       setError(message);
-
-      throw error;
+      throw err;
     }
   };
 
@@ -413,11 +489,19 @@ export const useDataLogger = (
         current.filter((item) => item.address !== address),
       );
 
+      if (removedAddress) {
+        setGroups((prev) =>
+          prev.map((g) => ({
+            ...g,
+            addressIds: g.addressIds.filter((id) => id !== removedAddress.id),
+          })),
+        );
+      }
+
       if (removedAddress?.id === selectedId) {
         const remainingAddresses = addresses.filter(
           (item) => item.address !== address,
         );
-
         setSelectedId(remainingAddresses[0]?.id ?? null);
         setSamples([]);
       }
@@ -429,15 +513,12 @@ export const useDataLogger = (
           return next;
         });
       }
-    } catch (error) {
-      console.error("Failed to remove tracking:", error);
-
+    } catch (err) {
+      console.error("Failed to remove tracking:", err);
       const message =
-        error instanceof Error ? error.message : "Failed to remove tracking";
-
+        err instanceof Error ? err.message : "Failed to remove tracking";
       setError(message);
-
-      throw error;
+      throw err;
     }
   };
 
@@ -471,8 +552,13 @@ export const useDataLogger = (
     }
 
     const values = samples.map((sample) => sample.value);
-    const getAverage = (arr: number[]) =>
-      arr.reduce((sum, value) => sum + value, 0) / arr.length;
+    const getAverage = (arr: number[]) => {
+      const positiveValues = arr.filter((value) => value > 0);
+      return positiveValues.length === 0
+        ? 0
+        : positiveValues.reduce((sum, value) => sum + value, 0) /
+            positiveValues.length;
+    };
 
     return {
       avg: getAverage(values),
@@ -485,8 +571,10 @@ export const useDataLogger = (
 
   return {
     addresses,
+    groups,
     selectedId,
     selectedAddress,
+    activeGroup,
 
     samples,
     samplesByAddress,
@@ -501,10 +589,13 @@ export const useDataLogger = (
     selectAddress,
     addTracking,
     updateAddressGroups,
+    createGroup,
+    updateGroup,
+    deleteGroup,
     removeTracking,
     clearError,
 
-    reload: loadAddresses,
+    reload: loadStatus,
 
     backendUrl,
     backendWsUrl,

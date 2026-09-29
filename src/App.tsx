@@ -118,7 +118,7 @@ function App() {
         onResetError={() => setResetErrorOpen(true)}
       />
 
-      <main className="mt-2 p-4">
+      <main className="mt-2 p-4 ">
         {/*
         |--------------------------------------------------------------------------
         | ERROR
