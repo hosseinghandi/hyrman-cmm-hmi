@@ -35,18 +35,19 @@ interface DataRowProps {
 /*                              HELPER FUNCTIONS                              */
 /* -------------------------------------------------------------------------- */
 
+// Reordered so index 0 corresponds to Bit 7 (MSB) and index 7 corresponds to Bit 0 (LSB)
 export const bitFlagsToArray = (flags?: SensorBitFlags): boolean[] => {
   if (!flags) return Array(8).fill(false);
 
   return [
-    flags.bBit1,
-    flags.bBit2,
-    flags.bBit3,
-    flags.bBit4,
-    flags.bBit5,
-    flags.bBit6,
-    flags.bBit7,
-    flags.bBit8,
+    flags.bBit8, // Bit 7 (MSB - far left)
+    flags.bBit7, // Bit 6
+    flags.bBit6, // Bit 5
+    flags.bBit5, // Bit 4
+    flags.bBit4, // Bit 3
+    flags.bBit3, // Bit 2
+    flags.bBit2, // Bit 1
+    flags.bBit1, // Bit 0 (LSB - far right)
   ];
 };
 
@@ -54,14 +55,14 @@ export const createBitsForCommandEcho = (value?: number): SensorBitFlags => {
   const safeValue = value ?? 0;
 
   return {
-    bBit1: Boolean(safeValue & (1 << 7)),
-    bBit2: Boolean(safeValue & (1 << 6)),
-    bBit3: Boolean(safeValue & (1 << 5)),
-    bBit4: Boolean(safeValue & (1 << 4)),
-    bBit5: Boolean(safeValue & (1 << 3)),
-    bBit6: Boolean(safeValue & (1 << 2)),
-    bBit7: Boolean(safeValue & (1 << 1)),
-    bBit8: Boolean(safeValue & (1 << 0)),
+    bBit1: Boolean(safeValue & (1 << 0)), // Bit 0
+    bBit2: Boolean(safeValue & (1 << 1)), // Bit 1
+    bBit3: Boolean(safeValue & (1 << 2)), // Bit 2
+    bBit4: Boolean(safeValue & (1 << 3)), // Bit 3
+    bBit5: Boolean(safeValue & (1 << 4)), // Bit 4
+    bBit6: Boolean(safeValue & (1 << 5)), // Bit 5
+    bBit7: Boolean(safeValue & (1 << 6)), // Bit 6
+    bBit8: Boolean(safeValue & (1 << 7)), // Bit 7
   };
 };
 
@@ -100,7 +101,7 @@ const DataRow: React.FC<DataRowProps> = ({ label, value }) => (
 );
 
 /* -------------------------------------------------------------------------- */
-/*                              BIT ROW                                        */
+/*                                  BIT ROW                                   */
 /* -------------------------------------------------------------------------- */
 
 const CircleBitRow: React.FC<CircleBitRowProps> = ({ label, flags, val }) => {
@@ -125,28 +126,33 @@ const CircleBitRow: React.FC<CircleBitRowProps> = ({ label, flags, val }) => {
             overflow-hidden
           "
         >
-          {bits.map((isOn, idx) => (
-            <div
-              key={idx}
-              className={`
-                w-6 h-6
-                rounded-full
-                flex items-center justify-center
-                text-[10px]
-                font-bold
-                transition-all
-                shrink-0
-                ${
-                  isOn
-                    ? "bg-[#16C69A] text-white shadow-sm"
-                    : "bg-[#E2E8F0] text-[#718091]"
-                }
-              `}
-              title={`Bit ${idx + 1}: ${isOn ? "True" : "False"}`}
-            >
-              {idx + 1}
-            </div>
-          ))}
+          {bits.map((isOn, idx) => {
+            // idx 0 -> Bit 7, idx 7 -> Bit 0
+            const bitIndex = 7 - idx;
+
+            return (
+              <div
+                key={bitIndex}
+                className={`
+                  w-6 h-6
+                  rounded-full
+                  flex items-center justify-center
+                  text-[10px]
+                  font-bold
+                  transition-all
+                  shrink-0
+                  ${
+                    isOn
+                      ? "bg-[#16C69A] text-white shadow-sm"
+                      : "bg-[#E2E8F0] text-[#718091]"
+                  }
+                `}
+                title={`Bit ${bitIndex}: ${isOn ? "True" : "False"}`}
+              >
+                {bitIndex}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <span className="text-[12px] font-semibold text-[#17202B] font-mono">
@@ -188,10 +194,7 @@ export const SensorCard: React.FC<SensorCardProps> = ({ title, data }) => {
         transition-all
       "
     >
-      {/* ------------------------------------------------------------------ */}
-      {/* HEADER                                                              */}
-      {/* ------------------------------------------------------------------ */}
-
+      {/* HEADER */}
       <div
         className="
           flex flex-col
@@ -207,7 +210,6 @@ export const SensorCard: React.FC<SensorCardProps> = ({ title, data }) => {
           min-w-0
         "
       >
-        {/* Sensor title */}
         <div className="flex items-center gap-2 min-w-0">
           <div
             className="
@@ -228,9 +230,7 @@ export const SensorCard: React.FC<SensorCardProps> = ({ title, data }) => {
           </h3>
         </div>
 
-        {/* Header badges */}
         <div className="flex flex-wrap items-center gap-1.5 text-[11px] min-w-0">
-          {/* Status */}
           <div
             className={`
               flex items-center gap-1
@@ -257,7 +257,6 @@ export const SensorCard: React.FC<SensorCardProps> = ({ title, data }) => {
             {isEmergencyActive ? "Emergency" : "Normal"}
           </div>
 
-          {/* Firmware */}
           <div className="bg-white border border-gray-300 px-2.5 py-1 rounded-md text-[#526577] font-medium shadow-2xs whitespace-nowrap">
             FW:{" "}
             <span className="text-[#17202B] font-semibold">
@@ -265,7 +264,6 @@ export const SensorCard: React.FC<SensorCardProps> = ({ title, data }) => {
             </span>
           </div>
 
-          {/* Temperature */}
           <div className="bg-white border border-gray-300 px-2.5 py-1 rounded-md text-[#526577] font-medium shadow-2xs whitespace-nowrap">
             Temp:{" "}
             <span className="text-[#17202B] font-semibold">
@@ -274,7 +272,6 @@ export const SensorCard: React.FC<SensorCardProps> = ({ title, data }) => {
             </span>
           </div>
 
-          {/* Increment */}
           <div className="bg-white border border-gray-300 px-2.5 py-1 rounded-md text-[#526577] font-medium shadow-2xs whitespace-nowrap">
             Inc:{" "}
             <span className="text-[#17202B] font-semibold">
@@ -282,7 +279,6 @@ export const SensorCard: React.FC<SensorCardProps> = ({ title, data }) => {
             </span>
           </div>
 
-          {/* Vitality */}
           <div className="bg-white border border-gray-300 px-2.5 py-1 rounded-md text-[#526577] font-medium shadow-2xs whitespace-nowrap">
             Vitality:{" "}
             <span className="text-[#17202B] font-bold">
@@ -292,15 +288,8 @@ export const SensorCard: React.FC<SensorCardProps> = ({ title, data }) => {
         </div>
       </div>
 
-      {/* ------------------------------------------------------------------ */}
-      {/* METRICS                                                             */}
-      {/* ------------------------------------------------------------------ */}
-
+      {/* METRICS */}
       <div className="flex flex-col gap-3 min-w-0">
-        {/* ================================================================ */}
-        {/* MOTION & ACCELERATION                                           */}
-        {/* ================================================================ */}
-
         <SectionContainer icon={ActivityIcon} title="Motion & Acceleration">
           <div
             className="
@@ -314,7 +303,6 @@ export const SensorCard: React.FC<SensorCardProps> = ({ title, data }) => {
               min-w-0
             "
           >
-            {/* Real-time */}
             <div className="flex flex-col gap-1.5 min-w-0">
               <span className="text-[11px] font-semibold text-[#718091] uppercase tracking-wide">
                 Real-time (mg)
@@ -336,7 +324,6 @@ export const SensorCard: React.FC<SensorCardProps> = ({ title, data }) => {
               />
             </div>
 
-            {/* Average */}
             <div className="flex flex-col gap-1.5 border-l border-gray-300 pl-4 min-w-0">
               <span className="text-[11px] font-semibold text-[#718091] uppercase tracking-wide">
                 Average (mg)
@@ -360,12 +347,7 @@ export const SensorCard: React.FC<SensorCardProps> = ({ title, data }) => {
           </div>
         </SectionContainer>
 
-        {/* ================================================================ */}
-        {/* ELECTRICAL + PRESSURE                                            */}
-        {/* ================================================================ */}
-
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
-          {/* Electrical */}
           <SectionContainer icon={ZapIcon} title="Electrical">
             <div
               className="
@@ -393,7 +375,6 @@ export const SensorCard: React.FC<SensorCardProps> = ({ title, data }) => {
             </div>
           </SectionContainer>
 
-          {/* Pressure */}
           <SectionContainer icon={GaugeIcon} title="Pressure">
             <div
               className="
@@ -424,10 +405,6 @@ export const SensorCard: React.FC<SensorCardProps> = ({ title, data }) => {
           </SectionContainer>
         </div>
 
-        {/* ================================================================ */}
-        {/* ANALOG INPUTS                                                    */}
-        {/* ================================================================ */}
-
         <SectionContainer icon={SlidersIcon} title="Analog Inputs">
           <div
             className="
@@ -456,10 +433,6 @@ export const SensorCard: React.FC<SensorCardProps> = ({ title, data }) => {
             />
           </div>
         </SectionContainer>
-
-        {/* ================================================================ */}
-        {/* STATUS & DIAGNOSTICS                                             */}
-        {/* ================================================================ */}
 
         <SectionContainer icon={ShieldCheckIcon} title="Status & Diagnostics">
           <div

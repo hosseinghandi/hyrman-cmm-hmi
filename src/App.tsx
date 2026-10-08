@@ -1,21 +1,35 @@
 import { useEffect, useState } from "react";
+
 import { Header } from "./components/layout/Header";
 import { JointGrid } from "./components/joints/JointGrid";
+
 import { RegisterClientModal } from "./components/modals/RegisterClientModal";
 import { ResetErrorModal } from "./components/modals/ResetErrorModal";
+import { SetUnitsDialog } from "./components/modals/SetUnitsDialog";
+
 import { usePLCTags } from "./hooks/usePLCTags";
 import { useClientsStorage } from "./hooks/useClientsStorage";
 import { useCheckConnection } from "./hooks/useCheckConnection";
+import { useJointUnits } from "./hooks/useJointUnits";
 
-import type { AppPage } from "../src/components/layout/Header";
+import type { AppPage } from "./components/layout/Header";
+
 import DataLogger from "./dataLogger/DataLogger";
 import { SensorsStatus } from "./components/sensors/SensorsStatus";
 import { AlertOctagonIcon } from "./utilits/getIcon";
 
+import { getActualJoints } from "./utilits/getActualJoints";
+
 function App() {
   const [registerClientOpen, setRegisterClientOpen] = useState(false);
+
   const [resetErrorOpen, setResetErrorOpen] = useState(false);
+
+  const [setUnitsOpen, setSetUnitsOpen] = useState(false);
+
   const [serverSideRender, setServerSideRender] = useState(false);
+
+  const [currentPage, setCurrentPage] = useState<AppPage>("axis-control");
 
   const { clients, selectedClientId, hasClient, loaded, saveClient } =
     useClientsStorage();
@@ -23,41 +37,25 @@ function App() {
   const { backendRunning, checked, plcConnected, isLocal, currentClientId } =
     useCheckConnection();
 
-  const [currentPage, setCurrentPage] = useState<AppPage>("axis-control");
+  const { jointUnits, saveJointUnits } = useJointUnits();
 
   useEffect(() => {
     if (!loaded || !checked) {
       return;
     }
 
-    console.log("APP DECISION", {
-      backendRunning,
-      plcConnected,
-      isLocal,
-      checked,
-      condition: backendRunning && plcConnected && isLocal,
-    });
-
     if (isLocal) {
-      console.log("Central Beckhoff server available");
       setServerSideRender(true);
       setRegisterClientOpen(false);
       return;
     }
 
-    console.log("The server is on local machine");
     setServerSideRender(false);
 
-    if (!hasClient && !isLocal) {
+    if (!hasClient) {
       setRegisterClientOpen(true);
     }
   }, [loaded, checked, hasClient, backendRunning, plcConnected, isLocal]);
-
-  /*
-  |--------------------------------------------------------------------------
-  | PLC DATA
-  |--------------------------------------------------------------------------
-  */
 
   const { machine, error } = usePLCTags(
     clients[0],
@@ -66,10 +64,12 @@ function App() {
   );
 
   /*
-  |--------------------------------------------------------------------------
-  | CHECK IF ALL PLC DATA IS AVAILABLE
-  |--------------------------------------------------------------------------
-  */
+   * SINGLE SOURCE OF TRUTH
+   *
+   * Every component gets the same actualJoints array.
+   */
+  const actualJoints = getActualJoints(machine.plcData);
+
   const dataIsAvailable =
     machine.plcData.joints.length > 0 &&
     machine.plcData.axisControl.length > 0 &&
@@ -77,15 +77,13 @@ function App() {
     machine.plcData.ethercat.length > 0 &&
     machine.plcData.info !== null;
 
-  /*
-  |--------------------------------------------------------------------------
-  | RENDER PAGE CONTENT
-  |--------------------------------------------------------------------------
-  */
   const renderPageContent = () => {
     switch (currentPage) {
       case "axis-control":
-        return <JointGrid PLCData={machine.plcData} />;
+        return (
+          <JointGrid actualJoints={actualJoints} jointUnits={jointUnits} />
+        );
+
       case "sensors":
         return (
           <SensorsStatus
@@ -93,17 +91,12 @@ function App() {
             connected={machine.connected}
           />
         );
+
       case "data-logger":
       default:
         return <DataLogger serverSideRender={serverSideRender} />;
     }
   };
-
-  /*
-  |--------------------------------------------------------------------------
-  | RENDER MAIN LAYOUT
-  |--------------------------------------------------------------------------
-  */
 
   return (
     <div className="mt-0 min-h-screen bg-[#1e1e1e] px-10 pt-4">
@@ -116,15 +109,10 @@ function App() {
         onNavigate={setCurrentPage}
         onRegisterClient={() => setRegisterClientOpen(true)}
         onResetError={() => setResetErrorOpen(true)}
+        onSetUnits={() => setSetUnitsOpen(true)}
       />
 
-      <main className="mt-2 p-4 ">
-        {/*
-        |--------------------------------------------------------------------------
-        | ERROR
-        |--------------------------------------------------------------------------
-        */}
-
+      <main className="mt-2 p-4">
         {error ? (
           <div className="flex min-h-[400px] items-center justify-center p-6">
             <div className="w-full max-w-lg rounded-xl border border-red-300 bg-red-50 p-6 text-center shadow-sm">
@@ -162,31 +150,14 @@ function App() {
               </button>
             </div>
           </div>
-        ) : /*
-        |--------------------------------------------------------------------------
-        | WAITING FOR CONNECTION / PLC DATA
-        |--------------------------------------------------------------------------
-        */
-
-        !dataIsAvailable ? (
+        ) : !dataIsAvailable ? (
           <div className="fixed inset-0 flex items-center justify-center">
             <div className="h-10 w-10 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600" />
           </div>
         ) : (
-          /*
-        |--------------------------------------------------------------------------
-        | PLC DATA AVAILABLE
-        |--------------------------------------------------------------------------
-        */
           renderPageContent()
         )}
       </main>
-
-      {/*
-      |--------------------------------------------------------------------------
-      | REGISTER CLIENT MODAL
-      |--------------------------------------------------------------------------
-      */}
 
       <RegisterClientModal
         isOpen={registerClientOpen}
@@ -195,15 +166,25 @@ function App() {
         initialClient={hasClient ? clients[0] : undefined}
       />
 
-      {/*
-      |--------------------------------------------------------------------------
-      | RESET ERROR MODAL
-      |--------------------------------------------------------------------------
-      */}
-
       <ResetErrorModal
         isOpen={resetErrorOpen}
         onClose={() => setResetErrorOpen(false)}
+      />
+
+      <SetUnitsDialog
+        isOpen={setUnitsOpen}
+        actualJoints={actualJoints}
+        jointUnits={jointUnits}
+        onClose={() => setSetUnitsOpen(false)}
+        onApply={(units) => {
+          /*
+           * This is the ONLY place where the
+           * dialog commits its draft.
+           */
+          saveJointUnits(units);
+
+          setSetUnitsOpen(false);
+        }}
       />
     </div>
   );

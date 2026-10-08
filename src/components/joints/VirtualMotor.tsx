@@ -1,168 +1,199 @@
 import type { JointST } from "../../types/JointST";
+import type { JointUnitConfig } from "../../types/jointUnit";
+
+import { convertPosition, convertSpeed } from "../../utilits/unitConversion";
+
 import { PowerIcon, VirtualIcon } from "../../utilits/getIcon";
 
 interface VirtualMotorProps {
   virtualMotor: JointST["virtual"];
-  degree: boolean;
   setPoint: number;
+  compact: boolean;
+  unitConfig: JointUnitConfig;
 }
 
 export function VirtualMotor({
   virtualMotor,
-  degree,
   setPoint,
+  compact,
+  unitConfig,
 }: VirtualMotorProps) {
+  const position = convertPosition(virtualMotor.rActualPosition, unitConfig);
+
+  const speed = convertSpeed(virtualMotor.rActualVelocity, unitConfig);
+
+  const convertedSetPoint = convertPosition(setPoint, unitConfig);
+
   const isActive = virtualMotor.bPowerOnDone;
 
   return (
     <div
-      className="
+      className={`
+        min-w-0
         rounded-xl
-        border border-gray-300
+        border
+        border-gray-300
         bg-white
-        p-4
         transition-all
         duration-150
-      "
+        ${compact ? "p-3" : "p-4"}
+      `}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          {/* Virtual Motor Icon */}
+      {/* HEADER */}
+      <div className="flex min-w-0 items-center justify-between">
+        <div
+          className={`
+            flex
+            min-w-0
+            items-center
+            ${compact ? "gap-2" : "gap-3"}
+          `}
+        >
           <div
-            className="
+            className={`
               relative
               flex
-              h-10
-              w-10
               shrink-0
               items-center
               justify-center
               rounded-full
-              border-gray-200
               bg-slate-200
-              "
+              ${compact ? "h-[34px] w-[34px]" : "h-10 w-10"}
+            `}
           >
-            {/* Virtual axis / cube icon */}
             <VirtualIcon />
           </div>
 
-          {/* Name */}
-          <div>
+          <div className="min-w-0">
             <div
-              className="
-                text-[12px]
+              className={`
+                truncate
                 font-bold
                 uppercase
                 tracking-wide
                 text-slate-800
-              "
+                ${compact ? "text-[11px]" : "text-xs"}
+              `}
             >
               Motor
             </div>
 
             <div
               className={`
-                flex flex-row
                 mt-0.5
-                text-[10px]
+                flex
+                items-center
+                whitespace-nowrap
                 font-bold
                 uppercase
                 tracking-[0.12em]
+                ${compact ? "gap-0.5 text-[9px]" : "gap-1 text-[10px]"}
                 ${isActive ? "text-sky-600" : "text-slate-400"}
               `}
             >
               <span>Virtual</span>
+
               <PowerIcon on={virtualMotor.bPowerOnDone} />
             </div>
-            {/* Actual power status */}
           </div>
         </div>
       </div>
 
-      {/* Position */}
-      <div className="mt-5">
+      {/* POSITION */}
+      <div className={compact ? "mt-4" : "mt-5"}>
         <div
-          className="
-            text-[10px]
+          className={`
             font-semibold
             uppercase
             tracking-[0.1em]
             text-gray-700
-          "
+            ${compact ? "text-[9px]" : "text-[10px]"}
+          `}
         >
           Position
         </div>
 
         <div
-          className="
+          className={`
             mt-1
-            text-lg
+            truncate
+            whitespace-nowrap
             font-semibold
             tabular-nums
             text-gray-800
-          "
+            ${compact ? "text-base" : "text-lg"}
+          `}
         >
-          {virtualMotor.rActualPosition.toFixed(4)}
-          {degree ? "°" : ""}
+          {position.value.toFixed(4)} {position.unit}
         </div>
       </div>
 
-      {/* Divider */}
-      <div className="my-4 border-t border-gray-100" />
+      {/* DIVIDER */}
+      <div
+        className={`
+          border-t
+          border-gray-100
+          ${compact ? "my-3" : "my-4"}
+        `}
+      />
 
-      {/* Speed + Current */}
-      <div className="flex flex-wrap flex-row gap-2 justify-between">
-        <div>
+      {/* SPEED / SET POINT */}
+      <div className="flex min-w-0 justify-between gap-2">
+        <div className="min-w-0">
           <div
-            className="
-              text-[10px]
+            className={`
+              whitespace-nowrap
               font-semibold
               uppercase
               tracking-[0.1em]
               text-gray-600
-            "
+              ${compact ? "text-[9px]" : "text-[10px]"}
+            `}
           >
             Speed
           </div>
 
           <div
-            className="
+            className={`
               mt-1
-              text-xs
+              truncate
+              whitespace-nowrap
               font-semibold
               tabular-nums
               text-gray-600
-            "
+              ${compact ? "text-[11px]" : "text-xs"}
+            `}
           >
-            {virtualMotor.rActualVelocity.toFixed(4)}
+            {speed.value.toFixed(4)} {speed.unit}
           </div>
         </div>
-        <div>
+
+        <div className="min-w-0 text-right">
           <div
-            className="
-              text-[10px]
+            className={`
+              whitespace-nowrap
               font-semibold
               uppercase
+              tracking-[0.1em]
               text-gray-600
-            "
+              ${compact ? "text-[9px]" : "text-[10px]"}
+            `}
           >
-            Set point
+            Set Point
           </div>
 
           <div
-            className="
+            className={`
               mt-1
-              text-xs
+              truncate
+              whitespace-nowrap
               font-semibold
               tabular-nums
-              text-gray-600
-              tracking-[0.1em]
-              text-bold
               text-sky-600
-            "
+              ${compact ? "text-[11px]" : "text-xs"}
+            `}
           >
-            {setPoint.toFixed(4)}
+            {convertedSetPoint.value.toFixed(4)} {convertedSetPoint.unit}
           </div>
         </div>
       </div>

@@ -26,6 +26,8 @@ interface HeaderProps {
 
   onRegisterClient: () => void;
   onResetError: () => void;
+
+  onSetUnits: () => void;
 }
 
 interface ActionButtonProps {
@@ -70,13 +72,14 @@ export function Header({
   onNavigate,
   onRegisterClient,
   onResetError,
+  onSetUnits,
 }: HeaderProps) {
   return (
     <header className="mx-4 rounded-lg border border-[#D7DDE2] bg-[#F9FAFA]">
       <div className="flex h-16 items-center px-4">
-        {/* LOGO */}
         <div className="flex shrink-0 items-center gap-4">
           <RobotIcon />
+
           <span className="text-xl font-medium tracking-tight text-[#17202B]">
             Machine Control
           </span>
@@ -84,7 +87,6 @@ export function Header({
 
         <div className="mx-8 h-7 w-px bg-gray-400" />
 
-        {/* NAVIGATION */}
         <div className="flex items-center gap-2">
           <ActionButton
             icon={<AxisIcon />}
@@ -100,7 +102,6 @@ export function Header({
             onClick={() => onNavigate("data-logger")}
           />
 
-          {/* SENSORS */}
           <ActionButton
             icon={<CpuIcon />}
             label="SENSORS"
@@ -110,24 +111,27 @@ export function Header({
 
           <div className="mx-8 h-7 w-px bg-gray-400" />
 
-          {/* REGISTER CLIENT */}
           <ActionButton
             icon={<UserIcon />}
             label="REGISTER CLIENT"
             onClick={onRegisterClient}
           />
 
-          {/* RESET ERROR */}
           <ActionButton
             icon={<WarningIcon />}
             label="RESET ERROR"
             onClick={onResetError}
           />
+
+          <ActionButton
+            icon={<AxisIcon />}
+            label="SET UNITS"
+            onClick={onSetUnits}
+          />
         </div>
 
         <div className="mx-8 h-7 w-px bg-gray-400" />
 
-        {/* CLIENT */}
         <div className="ml-auto flex items-center gap-3">
           <ClientSelector
             clients={clients}
