@@ -104,8 +104,6 @@ export function JointCard({
               className={`
                 flex
                 items-center
-                border-b
-                border-gray-300
                 font-semibold
                 uppercase
                 tracking-wide

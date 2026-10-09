@@ -120,7 +120,7 @@ export function VirtualMotor({
             whitespace-nowrap
             font-semibold
             tabular-nums
-            text-gray-800
+            text-gray-600
             ${compact ? "text-base" : "text-lg"}
           `}
         >
@@ -133,13 +133,15 @@ export function VirtualMotor({
         className={`
           border-t
           border-gray-100
-          ${compact ? "my-3" : "my-4"}
+          ${compact ? "my-1" : "my-4"}
         `}
       />
 
       {/* SPEED / SET POINT */}
-      <div className="flex min-w-0 justify-between gap-2">
-        <div className="min-w-0">
+      <div
+        className={`flex min-w-0 justify-between gap-2 ${compact ? "flex-col items-start" : ""}`}
+      >
+        <div className={`${compact ? "flex flex-row items-end" : ""} min-w-0`}>
           <div
             className={`
               whitespace-nowrap
@@ -161,14 +163,16 @@ export function VirtualMotor({
               font-semibold
               tabular-nums
               text-gray-600
-              ${compact ? "text-[11px]" : "text-xs"}
+              ${compact ? "text-[10px] ml-1" : "text-xs"}
             `}
           >
             {speed.value.toFixed(4)} {speed.unit}
           </div>
         </div>
 
-        <div className="min-w-0 text-right">
+        <div
+          className={`min-w-0 ${compact ? "text-left flex flex-row items-end" : "text-right"}`}
+        >
           <div
             className={`
               whitespace-nowrap
@@ -190,7 +194,7 @@ export function VirtualMotor({
               font-semibold
               tabular-nums
               text-sky-600
-              ${compact ? "text-[11px]" : "text-xs"}
+              ${compact ? "text-[10px] ml-1" : "text-xs"}
             `}
           >
             {convertedSetPoint.value.toFixed(4)} {convertedSetPoint.unit}

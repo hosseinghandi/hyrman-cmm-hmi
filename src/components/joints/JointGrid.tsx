@@ -14,8 +14,8 @@ const DEFAULT_UNIT_CONFIG: JointUnitConfig = {
 };
 
 export function JointGrid({ actualJoints, jointUnits }: JointGridProps) {
-  //const compact = actualJoints.length > 6;
-  const compact = true;
+  const compact = actualJoints.length > 6;
+
   if (actualJoints.length === 0) {
     return (
       <div className="flex min-h-32 items-center justify-center rounded-lg border border-slate-200 bg-white">
@@ -47,32 +47,18 @@ export function JointGrid({ actualJoints, jointUnits }: JointGridProps) {
           const unitConfig = jointUnits?.[index] ?? DEFAULT_UNIT_CONFIG;
 
           return (
-            <>
-              <JointCard
-                key={`joint-${index}`}
-                jointID={index}
-                joint={joint}
-                sensors={sensors}
-                ethercat={ethercat}
-                control={axisControl}
-                sJointDiag={sJointDiag}
-                sJointErrorAct={sJointErrorAct}
-                compact={compact}
-                unitConfig={unitConfig}
-              />
-              <JointCard
-                key={`joint-${index}`}
-                jointID={index}
-                joint={joint}
-                sensors={sensors}
-                ethercat={ethercat}
-                control={axisControl}
-                sJointDiag={sJointDiag}
-                sJointErrorAct={sJointErrorAct}
-                compact={compact}
-                unitConfig={unitConfig}
-              />
-            </>
+            <JointCard
+              key={`joint-${index}`}
+              jointID={index}
+              joint={joint}
+              sensors={sensors}
+              ethercat={ethercat}
+              control={axisControl}
+              sJointDiag={sJointDiag}
+              sJointErrorAct={sJointErrorAct}
+              compact={compact}
+              unitConfig={unitConfig}
+            />
           );
         },
       )}

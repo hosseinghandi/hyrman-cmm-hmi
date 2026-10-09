@@ -552,18 +552,18 @@ export const useDataLogger = (
     }
 
     const values = samples.map((sample) => sample.value);
+    const positiveValues = values.filter((value) => value > 0);
+
     const getAverage = (arr: number[]) => {
-      const positiveValues = arr.filter((value) => value > 0);
-      return positiveValues.length === 0
+      return arr.length === 0
         ? 0
-        : positiveValues.reduce((sum, value) => sum + value, 0) /
-            positiveValues.length;
+        : arr.reduce((sum, value) => sum + value, 0) / positiveValues.length;
     };
 
     return {
       avg: getAverage(values),
-      minimum: Math.min(...values),
-      maximum: Math.max(...values),
+      minimum: Math.min(...positiveValues),
+      maximum: Math.max(...positiveValues),
       totalSamples: values.length,
       databaseSize: 0,
     };

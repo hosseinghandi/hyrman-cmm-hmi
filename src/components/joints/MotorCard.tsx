@@ -146,6 +146,9 @@ export function MotorCard({
 
             <div
               className={`
+                flex 
+                flex-row
+                gap-1
                 mt-0.5
                 whitespace-nowrap
                 font-bold
@@ -156,12 +159,11 @@ export function MotorCard({
               `}
             >
               {enableMotor ? "ON" : "OFF"}
+              <div className="flex shrink-0 items-center">
+                <PowerIcon on={joint.bPowerOnDone} />
+              </div>
             </div>
           </div>
-        </div>
-
-        <div className="flex shrink-0 items-center">
-          <PowerIcon on={joint.bPowerOnDone} />
         </div>
       </div>
 
@@ -220,13 +222,15 @@ export function MotorCard({
         className={`
           border-t
           border-slate-100
-          ${compact ? "my-3" : "my-4"}
+          ${compact ? "my-1" : "my-4"}
         `}
       />
 
       {/* SPEED / CURRENT */}
-      <div className="flex justify-between gap-2">
-        <div className="min-w-0">
+      <div
+        className={`flex justify-between  ${compact ? "items-start flex-col gap-1" : "gap-2"} `}
+      >
+        <div className={`${compact ? "flex flex-row items-end" : ""} min-w-0`}>
           <div
             className={`
               whitespace-nowrap
@@ -248,14 +252,15 @@ export function MotorCard({
               font-semibold
               tabular-nums
               text-gray-600
-              ${compact ? "text-[11px]" : "text-xs"}
+              ${compact ? "text-[10px]  ml-1" : "text-xs"}
             `}
           >
             {speed.value.toFixed(4)} {speed.unit}
           </div>
         </div>
-
-        <div className="min-w-0 text-right">
+        <div
+          className={`min-w-0 ${compact ? "text-left flex flex-row items-end" : "text-right"}`}
+        >
           <div
             className={`
               whitespace-nowrap
@@ -263,7 +268,7 @@ export function MotorCard({
               uppercase
               tracking-[0.1em]
               text-gray-600
-              ${compact ? "text-[9px]" : "text-[10px]"}
+              ${compact ? "text-[9px] " : "text-[10px]"}
             `}
           >
             Current
@@ -277,7 +282,7 @@ export function MotorCard({
               font-semibold
               tabular-nums
               text-gray-600
-              ${compact ? "text-[11px]" : "text-xs"}
+              ${compact ? "text-[10px]  ml-1" : "text-xs"}
             `}
           >
             {joint.rIq.toFixed(2)} A
