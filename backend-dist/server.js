@@ -432,6 +432,80 @@ app.post("/api/write-plc", async (req, res) => {
         });
     }
 });
+//----------------------Pneumatics (read by address, momentary write)----------------------
+const MOMENTARY_TTL_MS = 1500;
+const momentaryTimers = new Map();
+async function forceMomentaryFalse(path) {
+    const timer = momentaryTimers.get(path);
+    if (timer) {
+        clearTimeout(timer);
+        momentaryTimers.delete(path);
+    }
+    if (!client || !plcConnected)
+        return;
+    try {
+        await client.writeValue(path, false);
+    }
+    catch (error) {
+        console.error("Momentary write(false) failed:", path, error);
+    }
+}
+app.post("/api/read-plc-vars", async (req, res) => {
+    if (!plcConnected || !client) {
+        return res.status(503).json({ success: false, error: "PLC not connected" });
+    }
+    const paths = req.body?.paths;
+    if (!Array.isArray(paths) ||
+        paths.length > 100 ||
+        !paths.every((p) => typeof p === "string" && p.trim() !== "")) {
+        return res.status(400).json({ success: false, error: "Invalid paths" });
+    }
+    const data = {};
+    await Promise.all(paths.map(async (p) => {
+        try {
+            const result = await client.readValue(p);
+            data[p] = { value: result.value };
+        }
+        catch (error) {
+            data[p] = {
+                error: error instanceof Error ? error.message : "Read failed",
+            };
+        }
+    }));
+    return res.json({ success: true, data });
+});
+// active=true needs a heartbeat inside MOMENTARY_TTL_MS, otherwise it is forced to false.
+app.post("/api/write-momentary", async (req, res) => {
+    const { path: varPath, active } = req.body ?? {};
+    if (typeof varPath !== "string" || varPath.trim() === "") {
+        return res
+            .status(400)
+            .json({ success: false, error: "PLC variable path is required" });
+    }
+    if (!plcConnected || !client) {
+        return res.status(503).json({ success: false, error: "PLC is not connected" });
+    }
+    try {
+        if (active === true) {
+            const existing = momentaryTimers.get(varPath);
+            if (existing)
+                clearTimeout(existing);
+            momentaryTimers.set(varPath, setTimeout(() => void forceMomentaryFalse(varPath), MOMENTARY_TTL_MS));
+            await client.writeValue(varPath, true);
+        }
+        else {
+            await forceMomentaryFalse(varPath);
+        }
+        return res.json({ success: true });
+    }
+    catch (error) {
+        await forceMomentaryFalse(varPath);
+        return res.status(500).json({
+            success: false,
+            error: error instanceof Error ? error.message : "PLC write failed",
+        });
+    }
+});
 //----------------------Read----------------------
 app.get("/api/read-plc", async (_req, res) => {
     if (!plcConnected || !client) {

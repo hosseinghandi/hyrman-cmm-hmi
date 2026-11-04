@@ -7,6 +7,7 @@ import {
   DataBase,
   AxisIcon,
   CpuIcon,
+  ValveIcon,
 } from "../../utilits/getIcon";
 
 import { ClientSelector } from "./ClientSelector";
@@ -28,6 +29,7 @@ interface HeaderProps {
   onResetError: () => void;
 
   onSetUnits: () => void;
+  onPneumatics: () => void;
 }
 
 interface ActionButtonProps {
@@ -48,8 +50,8 @@ function ActionButton({
       type="button"
       onClick={onClick}
       className={`
-        flex h-10 items-center gap-3 rounded-md px-4
-        text-sm font-medium transition-colors
+        flex h-9 items-center gap-2 rounded-md px-3
+        text-[13px] font-medium transition-colors
         ${
           active
             ? "bg-[#182126] text-white shadow-sm"
@@ -73,6 +75,7 @@ export function Header({
   onRegisterClient,
   onResetError,
   onSetUnits,
+  onPneumatics,
 }: HeaderProps) {
   return (
     <header className="mx-4 rounded-lg border border-[#D7DDE2] bg-[#F9FAFA]">
@@ -109,6 +112,7 @@ export function Header({
             onClick={() => onNavigate("sensors")}
           />
 
+
           <div className="mx-8 h-7 w-px bg-gray-400" />
 
           <ActionButton
@@ -127,6 +131,12 @@ export function Header({
             icon={<AxisIcon />}
             label="SET UNITS"
             onClick={onSetUnits}
+          />
+
+          <ActionButton
+            icon={<ValveIcon />}
+            label="PNEUMATICS"
+            onClick={onPneumatics}
           />
         </div>
 

@@ -15,6 +15,7 @@ import { useJointUnits } from "./hooks/useJointUnits";
 import type { AppPage } from "./components/layout/Header";
 
 import DataLogger from "./dataLogger/DataLogger";
+import { PneumaticsDialog } from "./components/modals/PneumaticsDialog";
 import { SensorsStatus } from "./components/sensors/SensorsStatus";
 import { AlertOctagonIcon } from "./utilits/getIcon";
 
@@ -26,6 +27,8 @@ function App() {
   const [resetErrorOpen, setResetErrorOpen] = useState(false);
 
   const [setUnitsOpen, setSetUnitsOpen] = useState(false);
+
+  const [pneumaticsOpen, setPneumaticsOpen] = useState(false);
 
   const [serverSideRender, setServerSideRender] = useState(false);
 
@@ -110,6 +113,7 @@ function App() {
         onRegisterClient={() => setRegisterClientOpen(true)}
         onResetError={() => setResetErrorOpen(true)}
         onSetUnits={() => setSetUnitsOpen(true)}
+        onPneumatics={() => setPneumaticsOpen(true)}
       />
 
       <main className="mt-2 p-4">
@@ -169,6 +173,11 @@ function App() {
       <ResetErrorModal
         isOpen={resetErrorOpen}
         onClose={() => setResetErrorOpen(false)}
+      />
+
+      <PneumaticsDialog
+        isOpen={pneumaticsOpen}
+        onClose={() => setPneumaticsOpen(false)}
       />
 
       <SetUnitsDialog

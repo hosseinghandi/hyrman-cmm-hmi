@@ -358,6 +358,28 @@ function AxisIcon() {
   );
 }
 
+function ValveIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-6 w-6"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M2 14h4" />
+      <path d="M18 14h4" />
+      <path d="M6 9.5v9l6-4.5-6-4.5z" />
+      <path d="M18 9.5v9l-6-4.5 6-4.5z" />
+      <path d="M12 14V8" />
+      <path d="M8.5 8h7" />
+      <path d="M9 5.5a4 4 0 0 1 6 0" />
+    </svg>
+  );
+}
+
 function WarningIcon() {
   return (
     <svg
@@ -600,6 +622,7 @@ export {
   ZapIcon,
   RobotIcon,
   AxisIcon,
+  ValveIcon,
   WarningIcon,
   UserIcon,
   ServoMotorIcon,

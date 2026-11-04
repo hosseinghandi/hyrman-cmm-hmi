@@ -140,7 +140,6 @@ export function usePLCTags(
           ),
         );
       }
-
       return false;
     }
   }
